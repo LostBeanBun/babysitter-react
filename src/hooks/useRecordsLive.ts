@@ -2,35 +2,11 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { db } from '@/db'
 import type { EntityTable } from 'dexie'
-import type {
-  Baby,
-  Feeding,
-  DiaperChange,
-  Pumping,
-  Sleep,
-  GrowthRecord,
-  SolidFood,
-  Medication,
-  Vaccination,
-  Temperature,
-  Milestone,
-} from '@/types'
+import type { RecordTableName, TableRowMap } from '@/db/tables'
+import type { Baby } from '@/types'
 
-/** 每张记录表的行类型 */
-export interface TableRowMap {
-  feedings: Feeding
-  diapers: DiaperChange
-  pumpings: Pumping
-  sleeps: Sleep
-  growths: GrowthRecord
-  solidFoods: SolidFood
-  medications: Medication
-  vaccinations: Vaccination
-  temperatures: Temperature
-  milestones: Milestone
-}
-
-export type RecordTable = keyof TableRowMap
+/** 记录表名（与 `db/tables` 的注册表同源） */
+export type RecordTable = RecordTableName
 
 /** 各表 [babyId+时间字段] 复合索引（与建表 schema 一致） */
 const INDEX: { [K in RecordTable]: string } = {

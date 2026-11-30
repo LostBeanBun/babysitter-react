@@ -1,4 +1,16 @@
-import type { RecordKind } from '@/types'
+import type {
+  RecordKind,
+  Feeding,
+  DiaperChange,
+  Pumping,
+  Sleep,
+  GrowthRecord,
+  SolidFood,
+  Medication,
+  Vaccination,
+  Temperature,
+  Milestone,
+} from '@/types'
 
 /**
  * 记录表注册表：表名、复合索引时间字段、记录种类的单一来源。
@@ -18,3 +30,17 @@ export const RECORD_TABLES = [
 ] as const satisfies readonly { name: string; timeField: 'startTime' | 'time' | 'date'; kind: RecordKind }[]
 
 export type RecordTableName = (typeof RECORD_TABLES)[number]['name']
+
+/** 记录表名 → 行类型（Dexie 表与查询结果的类型来源） */
+export interface TableRowMap {
+  feedings: Feeding
+  diapers: DiaperChange
+  pumpings: Pumping
+  sleeps: Sleep
+  growths: GrowthRecord
+  solidFoods: SolidFood
+  medications: Medication
+  vaccinations: Vaccination
+  temperatures: Temperature
+  milestones: Milestone
+}

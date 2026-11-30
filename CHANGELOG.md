@@ -3,6 +3,13 @@
 版本号唯一来源为 `package.json`（两端仓库保持同值），每次改动都必须升版并在此登记。
 规则：`major` 不兼容变更 · `minor` 新功能 · `patch` 修复与内部调整。
 
+## [1.16.9] - 2026-11-30
+
+### 变更
+
+- `createRecordStore` 去掉手写的最小表结构接口，改用 Dexie 的 `Table<T, number>`；行类型由 `tableName` 经 `TableRowMap` 推导，10 个记录 store 不再显式传泛型
+- `db/tables.ts` 新增共享的 `TableRowMap`；React `useRecordsLive` 改为复用该类型，删除本地重复定义
+
 ## [1.16.8] - 2026-11-30
 
 ### 变更
