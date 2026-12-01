@@ -18,6 +18,7 @@ import { useActiveTimer } from '@/hooks/useActiveTimer'
 import { useFormErrors } from '@/hooks/useFormErrors'
 import { useFormSubmit } from '@/hooks/useFormSubmit'
 import { useRecordModal } from '@/hooks/useRecordModal'
+import { useNow } from '@/hooks/useNow'
 import { useRecordsLive } from '@/hooks/useRecordsLive'
 import { KIND_COLORS } from '@/services/timeline'
 import type { TimelineEntry } from '@/services/timeline'
@@ -41,11 +42,7 @@ export default function DashboardView() {
     document.title = `${t('nav.dashboard')} · ${t('app.name')}`
   }, [t])
 
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const nowTimer = window.setInterval(() => setNow(Date.now()), 60_000)
-    return () => window.clearInterval(nowTimer)
-  }, [])
+  const now = useNow()
 
   const [onboardingOpen, setOnboardingOpen] = useState(false)
 

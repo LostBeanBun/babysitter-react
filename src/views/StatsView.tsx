@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRecordsLive } from '@/hooks/useRecordsLive'
+import { useNow } from '@/hooks/useNow'
 import PageHeader from '@/components/common/PageHeader'
 import CountUp from '@/components/common/CountUp'
 import ChartCard from '@/components/charts/ChartCard'
@@ -82,11 +83,7 @@ export default function StatsView() {
     document.title = `${t('nav.stats')} · ${t('app.name')}`
   }, [t])
 
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const nowTimer = window.setInterval(() => setNow(Date.now()), 60_000)
-    return () => window.clearInterval(nowTimer)
-  }, [])
+  const now = useNow()
 
   // 时间范围选择（默认近 7 天：单看今天样本太少，趋势/对比更需要一段区间）
   const [rangeKey, setRangeKey] = useState('7d')
