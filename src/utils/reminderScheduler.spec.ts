@@ -9,6 +9,8 @@ import {
   isQuietNow,
   snoozeReminder,
   isSnoozed,
+  nextReminderCheckAt,
+  onRemindersChanged,
   type ReminderContext,
 } from '@/utils/reminderScheduler'
 import type { Feeding, Medication, Vaccination, DiaperChange, Baby } from '@/types'
@@ -360,5 +362,76 @@ describe('snoozeReminder - 稍后提醒', () => {
       feedings: [feeding(new Date(2026, 0, 1, 8, 0).getTime())],
     })
     expect(checkReminders(ctx).length).toBe(0)
+  })
+})
+
+describe('nextReminderCheckAt - 精确调度', () => {
+  const HOUR = 3_600_000
+
+  it('默认无提醒时返回兜底时刻', () => {
+    const ctx = makeContext()
+    expect(nextReminderCheckAt(ctx)).toBe(ctx.now + 6 * HOUR)
+  })
+
+  it('喂奶按上次记录时间 + 间隔计算', () => {
+    const now = new Date(2026, 0, 1, 12, 0).getTime()
+    const cfg = structuredClone(DEFAULT_REMINDERS)
+    cfg.feed.enabled = true
+    cfg.feed.intervalHours = 2
+    saveReminders(cfg)
+    const ctx = makeContext({ now, feedings: [feeding(now - 1 * HOUR)] })
+    expect(nextReminderCheckAt(ctx)).toBe(now - 1 * HOUR + 2 * HOUR + 1)
+  })
+
+  it('稍后提醒未到期时顺延到截止时间', () => {
+    const now = new Date(2026, 0, 1, 12, 0).getTime()
+    const cfg = structuredClone(DEFAULT_REMINDERS)
+    cfg.feed.enabled = true
+    cfg.feed.intervalHours = 1
+    saveReminders(cfg)
+    snoozeReminder('feed', 30, now)
+    const ctx = makeContext({ now, feedings: [feeding(now - 5 * HOUR)] })
+    expect(nextReminderCheckAt(ctx)).toBe(now + 30 * 60_000)
+  })
+
+  it('免打扰时段内顺延到结束时刻', () => {
+    const now = new Date(2026, 0, 1, 14, 0).getTime()
+    const cfg = structuredClone(DEFAULT_REMINDERS)
+    cfg.quiet = { enabled: true, start: '13:00', end: '15:00' }
+    saveReminders(cfg)
+    const ctx = makeContext({ now })
+    expect(nextReminderCheckAt(ctx)).toBe(new Date(2026, 0, 1, 15, 0).getTime())
+  })
+
+  it('睡眠固定时间已过窗口则排到明天', () => {
+    const now = new Date(2026, 0, 1, 22, 0).getTime()
+    const cfg = structuredClone(DEFAULT_REMINDERS)
+    cfg.sleep.enabled = true
+    cfg.sleep.time = '20:00'
+    cfg.sleep.intervalHours = 0
+    saveReminders(cfg)
+    const ctx = makeContext({ now })
+    expect(nextReminderCheckAt(ctx)).toBe(new Date(2026, 0, 2, 20, 0).getTime())
+  })
+
+  it('今天没有待接种疫苗时排到明天零点', () => {
+    const now = new Date(2026, 0, 1, 12, 0).getTime()
+    const cfg = structuredClone(DEFAULT_REMINDERS)
+    cfg.vaccination.enabled = true
+    saveReminders(cfg)
+    const ctx = makeContext({ now })
+    expect(nextReminderCheckAt(ctx)).toBe(new Date(2026, 0, 2, 0, 0).getTime() + 1)
+  })
+
+  it('配置变更会通知订阅者', () => {
+    const listener = vi.fn()
+    const off = onRemindersChanged(listener)
+    const cfg = structuredClone(DEFAULT_REMINDERS)
+    saveReminders(cfg)
+    snoozeReminder('feed', 10)
+    expect(listener).toHaveBeenCalledTimes(2)
+    off()
+    saveReminders(cfg)
+    expect(listener).toHaveBeenCalledTimes(2)
   })
 })

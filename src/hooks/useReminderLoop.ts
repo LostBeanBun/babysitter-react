@@ -1,16 +1,18 @@
 'use client'
 
 import { useEffect } from 'react'
-import { db } from '@/db'
 import { useBabies } from '@/stores/baby'
-import { checkReminders } from '@/utils/reminderScheduler'
+import { useRecordsLive } from '@/hooks/useRecordsLive'
+import { checkReminders, nextReminderCheckAt, onRemindersChanged } from '@/utils/reminderScheduler'
 import { canNotify, showReminderNotification, type ReminderNotification } from '@/services/notification'
 
-const CHECK_INTERVAL = 60_000
-/** 同一 tag 的通知冷却时间：避免每分钟重复弹出同一条提醒（与「稍后 15 分钟」对齐） */
+/** 单次最长休眠：兜底防止时钟漂移 / 跨标签页改动导致错过检查 */
+const MAX_SLEEP = 6 * 60 * 60_000
+/** 通知权限不可用时的重试间隔（用户可能稍后在设置页授权） */
+const NO_PERMISSION_RETRY = 5 * 60_000
+/** 同一 tag 的通知冷却时间：避免重复弹出同一条提醒（与「稍后 15 分钟」对齐） */
 const NOTIFY_COOLDOWN = 15 * 60_000
 
-let timer: number | null = null
 const lastSentAt = new Map<string, number>()
 
 /** 同一 tag 在冷却期内只发一次；数据变化后再次命中会重新通知 */
@@ -20,51 +22,40 @@ function dueForNotify(hit: ReminderNotification, now: number): boolean {
 }
 
 /**
- * 全局提醒循环：挂载于 AppShell，任何路由/页面下每分钟检查一次提醒并发送系统通知。
- * 每次触发时按需查询 Dexie（而非常驻 live 订阅），静默轮询不产生渲染。
+ * 全局提醒循环：挂载于 AppShell，任何路由/页面下到点检查提醒并发送系统通知。
+ * 调度方式：按「最近一次提醒到期时间」设定 setTimeout，记录 / 配置变化时立即重算，
+ * 替代固定 60 秒轮询；记录数据通过全局 live 订阅共享，不额外查询 Dexie。
  */
 export function useReminderLoop() {
-  const { activeBabyId } = useBabies()
+  const { activeBaby, activeBabyId } = useBabies()
+  const feedings = useRecordsLive('feedings', activeBabyId)
+  const medications = useRecordsLive('medications', activeBabyId)
+  const vaccinations = useRecordsLive('vaccinations', activeBabyId)
+  const diapers = useRecordsLive('diapers', activeBabyId)
+  const sleeps = useRecordsLive('sleeps', activeBabyId)
 
   useEffect(() => {
-    if (timer != null) return
+    if (activeBabyId == null) return
 
-    async function sendNotifications() {
+    let timer: number | null = null
+    let stopped = false
+
+    function currentContext() {
+      return {
+        now: Date.now(),
+        baby: activeBaby ?? null,
+        feedings: feedings ?? [],
+        medications: medications ?? [],
+        vaccinations: vaccinations ?? [],
+        diapers: diapers ?? [],
+        sleeps: sleeps ?? [],
+      }
+    }
+
+    function sendNotifications() {
       if (!canNotify()) return
-      if (activeBabyId == null) return
-      const [baby, feedings, medications, vaccinations, diapers, sleeps] = await Promise.all([
-        db.babies.get(activeBabyId),
-        db.feedings
-          .where('[babyId+startTime]')
-          .between([activeBabyId, 0], [activeBabyId, Number.MAX_SAFE_INTEGER])
-          .toArray(),
-        db.medications
-          .where('[babyId+time]')
-          .between([activeBabyId, 0], [activeBabyId, Number.MAX_SAFE_INTEGER])
-          .toArray(),
-        db.vaccinations
-          .where('[babyId+date]')
-          .between([activeBabyId, 0], [activeBabyId, Number.MAX_SAFE_INTEGER])
-          .toArray(),
-        db.diapers
-          .where('[babyId+time]')
-          .between([activeBabyId, 0], [activeBabyId, Number.MAX_SAFE_INTEGER])
-          .toArray(),
-        db.sleeps
-          .where('[babyId+startTime]')
-          .between([activeBabyId, 0], [activeBabyId, Number.MAX_SAFE_INTEGER])
-          .toArray(),
-      ])
       const now = Date.now()
-      const hits = checkReminders({
-        now,
-        baby: baby ?? null,
-        feedings,
-        medications,
-        vaccinations,
-        diapers,
-        sleeps,
-      })
+      const hits = checkReminders({ ...currentContext(), now })
       // 移动端必须走 Service Worker 通知，点击行为由 SW 的 notificationclick 处理
       for (const h of hits) {
         if (!dueForNotify(h, now)) continue
@@ -73,14 +64,47 @@ export function useReminderLoop() {
       }
     }
 
-    // 首次进入页面即检查一次，随后每分钟轮询
-    void sendNotifications()
-    timer = window.setInterval(() => void sendNotifications(), CHECK_INTERVAL)
-    return () => {
+    function clearTimer() {
       if (timer != null) {
-        window.clearInterval(timer)
+        window.clearTimeout(timer)
         timer = null
       }
     }
-  }, [activeBabyId])
+
+    /** 按下一次到期时间安排唤醒；到期时间已过则立即执行 */
+    function schedule() {
+      clearTimer()
+      const now = Date.now()
+      const next = canNotify() ? nextReminderCheckAt(currentContext()) : now + NO_PERMISSION_RETRY
+      timer = window.setTimeout(run, Math.max(0, Math.min(next - now, MAX_SLEEP)))
+    }
+
+    function run() {
+      if (stopped) return
+      timer = null
+      sendNotifications()
+      schedule()
+    }
+
+    // 记录 / 宝宝数据变化会重跑本 effect（live 订阅更新），立即重算
+    run()
+
+    const offRemindersChanged = onRemindersChanged(run)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') run()
+    }
+    const onStorageChange = (e: StorageEvent) => {
+      if (e.key?.startsWith('babysitter.reminder')) run()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('storage', onStorageChange)
+
+    return () => {
+      stopped = true
+      offRemindersChanged()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('storage', onStorageChange)
+      clearTimer()
+    }
+  }, [activeBaby, activeBabyId, feedings, medications, vaccinations, diapers, sleeps])
 }
