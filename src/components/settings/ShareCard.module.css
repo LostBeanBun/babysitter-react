@@ -1,0 +1,17 @@
+.data-tip {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-bottom: var(--space-2);
+  line-height: 1.6;
+}
+
+.btn-block {
+  margin-top: 10px;
+}
+
+.export-ok {
+  font-size: var(--fs-sm);
+  color: var(--accent-green);
+  text-align: center;
+  margin-top: var(--space-2);
+}

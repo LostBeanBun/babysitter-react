@@ -6,6 +6,8 @@ import PageHeader from '@/components/common/PageHeader'
 import ReminderParam from '@/components/settings/ReminderParam'
 import BabyEditModal from '@/components/settings/BabyEditModal'
 import ConfirmModal from '@/components/settings/ConfirmModal'
+import ShareCard from '@/components/settings/ShareCard'
+import AboutCard from '@/components/settings/AboutCard'
 import { countAllRecords, clearAllData, clearBabyData, db } from '@/db'
 import { exportBabyCsvs, exportAllBabiesCsv, importAllCsv } from '@/services/export'
 import {
@@ -16,7 +18,6 @@ import {
   setBackupRemindEnabled,
 } from '@/services/backup'
 import { MS_PER_HOUR } from '@/constants'
-import { APP_VERSION } from '@/constants/version'
 import {
   clampIntervalHours,
   loadReminders,
@@ -79,8 +80,6 @@ export default function SettingsView() {
   const [jsonImportPending, setJsonImportPending] = useState<File | null>(null)
   const jsonFileRef = useRef<HTMLInputElement | null>(null)
 
-  const [shareFeedback, setShareFeedback] = useState<string | null>(null)
-
   // —— 提醒配置（按宝宝隔离；loadReminders 访问 localStorage，须在客户端 effect 中加载）——
   const [reminders, setReminders] = useState<ReminderConfig | null>(null)
   useEffect(() => {
@@ -108,40 +107,6 @@ export default function SettingsView() {
       cancelled = true
     }
   }, [])
-
-  async function handleShare() {
-    setShareFeedback(null)
-    const { origin, pathname } = window.location
-    const url = `${origin}${pathname}`
-    const text = `${t('settings.shareText')} ${url}`
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: t('settings.shareTitle'), text, url })
-        return
-      } catch (e) {
-        if ((e as Error)?.name === 'AbortError') return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text)
-      setShareFeedback(t('common.copied'))
-    } catch {
-      try {
-        const ta = document.createElement('textarea')
-        ta.value = text
-        ta.style.position = 'fixed'
-        ta.style.opacity = '0'
-        document.body.appendChild(ta)
-        ta.select()
-        document.execCommand('copy')
-        document.body.removeChild(ta)
-        setShareFeedback(t('common.copied'))
-      } catch {
-        setShareFeedback(`${t('settings.shareFallback')} ${url}`)
-      }
-    }
-    window.setTimeout(() => setShareFeedback(null), 3000)
-  }
 
   /** 通知状态文案与色调（iOS 未安装 / 权限被拒时给出可操作提示） */
   function notifyStatusLabel(status: NotifyStatus): string {
@@ -610,13 +575,7 @@ export default function SettingsView() {
 
       {/* 分享给朋友 */}
       <p className="section-title">{t('settings.shareSection')}</p>
-      <div className="card">
-        <p className={s['data-tip']}>{t('settings.shareTip')}</p>
-        <button className="btn btn-primary btn-block" onClick={handleShare}>
-          {t('settings.shareBtn')}
-        </button>
-        {shareFeedback && <p className={s['export-ok']}>{shareFeedback}</p>}
-      </div>
+      <ShareCard />
 
       {/* 数据管理 */}
       <p className="section-title">{t('settings.dataManage')}</p>
@@ -715,25 +674,7 @@ export default function SettingsView() {
 
       {/* 关于 */}
       <p className="section-title">{t('settings.about')}</p>
-      <div className="card">
-        <p className={s['about-text']}>{t('settings.aboutText1')}</p>
-        <p className={s['about-text']}>{t('settings.aboutText2')}</p>
-        <p className={s['about-text']}>{t('settings.aboutText3')}</p>
-        <p className={`${s['about-text']} ${s.muted}`}>{t('settings.aboutMuted', { version: APP_VERSION })}</p>
-        <a
-          className={s['about-github']}
-          href="https://github.com/LostBeanBun/babysitter-react"
-          target="_blank"
-          rel="noopener noreferrer"
-          title={t('settings.github')}
-          aria-label={t('settings.github')}
-        >
-          <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
-          </svg>
-          <span>{t('settings.github')}</span>
-        </a>
-      </div>
+      <AboutCard />
 
       {/* 宝宝编辑弹窗 */}
       <BabyEditModal

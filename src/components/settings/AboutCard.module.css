@@ -1,0 +1,31 @@
+.about-text {
+  font-size: var(--fs-13);
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+
+.about-text.muted {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.about-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: var(--fs-13);
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition:
+    color var(--dur-base) var(--ease-out),
+    transform var(--dur-slow) var(--spring);
+}
+
+.about-github:hover {
+  color: var(--primary);
+}
+
+.about-github:active {
+  transform: scale(var(--tap-scale));
+}
