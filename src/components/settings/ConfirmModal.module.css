@@ -1,0 +1,15 @@
+.confirm-text {
+  font-size: var(--fs-14);
+  color: var(--text);
+  line-height: 1.7;
+  margin-bottom: 18px;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.form-actions :global(.btn) {
+  flex: 1;
+}

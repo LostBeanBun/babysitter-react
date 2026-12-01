@@ -332,49 +332,6 @@
   transform: scale(var(--tap-scale));
 }
 
-.confirm-text {
-  font-size: var(--fs-14);
-  color: var(--text);
-  line-height: 1.7;
-  margin-bottom: 18px;
-}
-
-.gender-picker {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.gender-option {
-  min-height: 44px;
-  padding: 6px var(--space-2);
-  border-radius: var(--radius);
-  border: 1px solid var(--glass-border);
-  background: var(--surface-translucent);
-  backdrop-filter: var(--glass-blur-light);
-  -webkit-backdrop-filter: var(--glass-blur-light);
-  font-size: var(--fs-14);
-  font-weight: 600;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
-}
-
-.gender-option.selected {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-dark);
-  transform: scale(1.02);
-}
-
-.gender-emoji {
-  font-size: var(--fs-16);
-}
-
 /* PC/平板：设置页为表单型页面，限宽居中避免内容被拉得过宽 */
 /* 平板竖屏（700–899）与 PC：内容列居中收窄 */
 @media (min-width: 700px) {
@@ -382,31 +339,4 @@
     max-width: 720px;
     margin: 0 auto;
   }
-
-  :global(.avatar-picker) {
-    max-width: 480px;
-    margin: 0 auto;
-  }
-}
-
-.avatar-option {
-  min-height: 44px;
-  padding: var(--space-1);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--glass-border);
-  background: var(--surface-translucent);
-  backdrop-filter: var(--glass-blur-light);
-  -webkit-backdrop-filter: var(--glass-blur-light);
-  font-size: var(--fs-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
-}
-
-.avatar-option.selected {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  transform: scale(1.06);
 }

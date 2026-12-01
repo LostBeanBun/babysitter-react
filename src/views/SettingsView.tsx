@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import PageHeader from '@/components/common/PageHeader'
-import BaseModal from '@/components/common/BaseModal'
 import ReminderParam from '@/components/settings/ReminderParam'
+import BabyEditModal from '@/components/settings/BabyEditModal'
+import ConfirmModal from '@/components/settings/ConfirmModal'
 import { countAllRecords, clearAllData, clearBabyData, db } from '@/db'
 import { exportBabyCsvs, exportAllBabiesCsv, importAllCsv } from '@/services/export'
 import {
@@ -14,7 +15,7 @@ import {
   isBackupRemindEnabled,
   setBackupRemindEnabled,
 } from '@/services/backup'
-import { BABY_AVATARS, MS_PER_HOUR } from '@/constants'
+import { MS_PER_HOUR } from '@/constants'
 import { APP_VERSION } from '@/constants/version'
 import {
   clampIntervalHours,
@@ -26,17 +27,14 @@ import {
 import { recommendedIntervalMs } from '@/utils/feedingGuide'
 import { useBabies } from '@/stores/baby'
 import { toast } from '@/stores/toast'
-import { useFormErrors } from '@/hooks/useFormErrors'
-import { useFormSubmit } from '@/hooks/useFormSubmit'
 import { formatDate } from '@/utils/format'
 import { getNotifyStatus, requestNotifyPermission, type NotifyStatus } from '@/services/notification'
-import type { Baby, BabyGender } from '@/types'
+import type { Baby } from '@/types'
 import s from './SettingsView.module.css'
 
 export default function SettingsView() {
   const { t } = useTranslation()
-  const { babies, activeBaby, activeBabyId, setActiveBabyId, addBaby } = useBabies()
-  const err = useFormErrors()
+  const { babies, activeBaby, activeBabyId, setActiveBabyId } = useBabies()
 
   useEffect(() => {
     document.title = `${t('nav.settings')} · ${t('app.name')}`
@@ -54,11 +52,7 @@ export default function SettingsView() {
     temperatures: 0,
     milestones: 0,
   })
-  const [babyModal, setBabyModal] = useState<{ mode: 'add' | 'edit'; id?: number } | null>(null)
-  const [babyName, setBabyName] = useState('')
-  const [babyGender, setBabyGender] = useState<BabyGender | ''>('')
-  const [babyBirthDate, setBabyBirthDate] = useState('')
-  const [babyAvatar, setBabyAvatar] = useState('')
+  const [babyModal, setBabyModal] = useState<{ mode: 'add' | 'edit'; baby?: Baby } | null>(null)
   const [deleteBabyConfirm, setDeleteBabyConfirm] = useState<Baby | null>(null)
   const [exportSuccess, setExportSuccess] = useState(false)
   const [importBusy, setImportBusy] = useState(false)
@@ -262,53 +256,12 @@ export default function SettingsView() {
   )
 
   function openAddBaby() {
-    err.clearAll()
-    setBabyName('')
-    setBabyGender('')
-    setBabyBirthDate('')
-    setBabyAvatar('')
     setBabyModal({ mode: 'add' })
   }
 
   function openEditBaby(b: Baby) {
-    err.clearAll()
-    setBabyName(b.name)
-    setBabyGender(b.gender ?? '')
-    setBabyBirthDate(b.birthDate ?? '')
-    setBabyAvatar(b.avatar ?? '')
-    setBabyModal({ mode: 'edit', id: b.id })
+    setBabyModal({ mode: 'edit', baby: b })
   }
-
-  async function saveBaby() {
-    err.clearAll()
-    const name = babyName.trim()
-    // 宝宝名称/出生日期必填，新增时性别必填（出生日期用于月龄换算与生长曲线参考线）
-    if (!name) {
-      err.set('name', t('settings.needName'))
-      return
-    }
-    if (!babyBirthDate) {
-      err.set('birthDate', t('settings.needBirthDate'))
-      return
-    }
-    if (babyModal?.mode === 'add' && !babyGender) {
-      err.set('gender', t('settings.needGender'))
-      return
-    }
-    if (babyModal?.mode === 'edit' && babyModal.id != null) {
-      await db.babies.update(babyModal.id, {
-        name,
-        gender: babyGender || undefined,
-        birthDate: babyBirthDate,
-        avatar: babyAvatar || undefined,
-      })
-    } else {
-      await addBaby(name, babyGender || undefined, babyBirthDate, undefined, undefined, babyAvatar || undefined)
-    }
-    setBabyModal(null)
-  }
-
-  const { formRef, onSubmit: onBabySubmit } = useFormSubmit(saveBaby)
 
   async function confirmDeleteBaby() {
     const id = deleteBabyConfirm?.id
@@ -783,146 +736,44 @@ export default function SettingsView() {
       </div>
 
       {/* 宝宝编辑弹窗 */}
-      <BaseModal
+      <BabyEditModal
         show={babyModal !== null}
-        title={babyModal?.mode === 'edit' ? t('settings.editBaby') : t('settings.addBaby')}
+        mode={babyModal?.mode ?? 'add'}
+        baby={babyModal?.baby ?? null}
         onClose={() => setBabyModal(null)}
-      >
-        <form ref={formRef} onSubmit={onBabySubmit}>
-        <div className={`form-field${err.has('name') ? ' has-error' : ''}`}>
-          <label className="form-label">{t('settings.babyName')} *</label>
-          <input
-            value={babyName}
-            type="text"
-            placeholder={t('settings.babyNamePh')}
-            className="form-input"
-            onChange={(e) => {
-              setBabyName(e.target.value)
-              err.clear('name')
-            }}
-          />
-          {err.get('name') && <p className="field-error">{err.get('name')}</p>}
-        </div>
-        <div className={`form-field${err.has('gender') ? ' has-error' : ''}`}>
-          <label className="form-label">
-            {t('settings.genderLabel')} {babyModal?.mode === 'add' ? '*' : ''}
-          </label>
-          <div className={s['gender-picker']} role="radiogroup">
-            <button
-              type="button"
-              className={`${s['gender-option']} ${babyGender === 'boy' ? s.selected : ''}`}
-              aria-checked={babyGender === 'boy'}
-              role="radio"
-              onClick={() => {
-                setBabyGender('boy')
-                err.clear('gender')
-              }}
-            >
-              <span className={s['gender-emoji']}>👦</span>
-              {t('settings.genderBoy')}
-            </button>
-            <button
-              type="button"
-              className={`${s['gender-option']} ${babyGender === 'girl' ? s.selected : ''}`}
-              aria-checked={babyGender === 'girl'}
-              role="radio"
-              onClick={() => {
-                setBabyGender('girl')
-                err.clear('gender')
-              }}
-            >
-              <span className={s['gender-emoji']}>👧</span>
-              {t('settings.genderGirl')}
-            </button>
-          </div>
-          {err.get('gender') && <p className="field-error">{err.get('gender')}</p>}
-        </div>
-        <div className={`form-field${err.has('birthDate') ? ' has-error' : ''}`}>
-          <label className="form-label">{t('settings.birthDate')} *</label>
-          <input
-            value={babyBirthDate}
-            type="date"
-            placeholder={t('common.selectDate')}
-            className="form-input"
-            onChange={(e) => {
-              setBabyBirthDate(e.target.value)
-              err.clear('birthDate')
-            }}
-          />
-          {err.get('birthDate') && <p className="field-error">{err.get('birthDate')}</p>}
-        </div>
-        <div className="form-field">
-          <label className="form-label">{t('settings.avatarLabel')}</label>
-          <div className="avatar-picker">
-            {BABY_AVATARS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                className={`${s['avatar-option']} ${babyAvatar === a ? s.selected : ''}`}
-                onClick={() => setBabyAvatar(a)}
-              >
-                {a}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="form-actions">
-          <button type="button" className="btn btn-outline" onClick={() => setBabyModal(null)}>
-            {t('common.cancel')}
-          </button>
-          <button type="submit" className="btn btn-primary">
-            {t('settings.saveBaby')}
-          </button>
-        </div>
-        </form>
-      </BaseModal>
+      />
 
       {/* 删除宝宝确认 */}
-      <BaseModal
+      <ConfirmModal
         show={deleteBabyConfirm !== null}
         title={t('settings.deleteBabyTitle')}
+        text={t('settings.deleteBabyText', { name: deleteBabyConfirm?.name ?? '' })}
+        confirmLabel={t('log.confirmDelete')}
         onClose={() => setDeleteBabyConfirm(null)}
-      >
-        <p className={s['confirm-text']}>{t('settings.deleteBabyText', { name: deleteBabyConfirm?.name ?? '' })}</p>
-        <div className="form-actions">
-          <button className="btn btn-outline" onClick={() => setDeleteBabyConfirm(null)}>
-            {t('common.cancel')}
-          </button>
-          <button className="btn btn-danger-soft" onClick={confirmDeleteBaby}>
-            {t('log.confirmDelete')}
-          </button>
-        </div>
-      </BaseModal>
+        onConfirm={confirmDeleteBaby}
+      />
 
       {/* 从 JSON 备份恢复确认 */}
-      <BaseModal
+      <ConfirmModal
         show={jsonImportPending !== null}
         title={t('settings.restoreConfirmTitle')}
+        text={t('settings.restoreConfirmText')}
+        confirmLabel={t('settings.confirmRestore')}
+        busy={jsonBusy}
         onClose={() => setJsonImportPending(null)}
-      >
-        <p className={s['confirm-text']}>{t('settings.restoreConfirmText')}</p>
-        <div className="form-actions">
-          <button className="btn btn-outline" onClick={() => setJsonImportPending(null)}>
-            {t('common.cancel')}
-          </button>
-          <button className="btn btn-danger-soft" disabled={jsonBusy} onClick={confirmJsonImport}>
-            {t('settings.confirmRestore')}
-          </button>
-        </div>
-      </BaseModal>
+        onConfirm={confirmJsonImport}
+      />
 
       {/* 清空数据确认 */}
-      <BaseModal show={clearAllConfirm} title={t('settings.clearConfirmTitle')} onClose={() => setClearAllConfirm(false)}>
-        <p className={s['confirm-text']}>{t('settings.clearConfirmText')}</p>
-        <div className="form-actions">
-          <button className="btn btn-outline" onClick={() => setClearAllConfirm(false)}>
-            {t('common.cancel')}
-          </button>
-          <button className="btn btn-danger-soft" disabled={clearBusy} onClick={confirmClearAll}>
-            {t('settings.confirmClear')}
-          </button>
-        </div>
-      </BaseModal>
+      <ConfirmModal
+        show={clearAllConfirm}
+        title={t('settings.clearConfirmTitle')}
+        text={t('settings.clearConfirmText')}
+        confirmLabel={t('settings.confirmClear')}
+        busy={clearBusy}
+        onClose={() => setClearAllConfirm(false)}
+        onConfirm={confirmClearAll}
+      />
     </div>
   )
 }
