@@ -1,0 +1,112 @@
+.baby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.baby-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--glass-border);
+  background: var(--surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  cursor: pointer;
+  box-shadow: var(--shadow-glass);
+  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
+    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+}
+
+.baby-item:active {
+  transform: scale(var(--tap-scale-item));
+}
+
+@media (max-width: 400px) {
+  .baby-item {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .baby-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: var(--fs-16);
+  }
+
+  .baby-actions {
+    gap: 4px;
+  }
+}
+
+.baby-item.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: var(--shadow-glass), 0 0 0 3px var(--primary-glow);
+}
+
+.baby-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: var(--fs-18);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.baby-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.baby-name {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.baby-meta {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.baby-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-border);
+  background: var(--surface-translucent);
+  backdrop-filter: var(--glass-blur-light);
+  -webkit-backdrop-filter: var(--glass-blur-light);
+  font-size: var(--fs-md);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background var(--dur-base) var(--ease-out),
+    transform var(--dur-slow) var(--spring);
+}
+
+.icon-btn:active {
+  transform: scale(var(--tap-scale-strong));
+}
+
