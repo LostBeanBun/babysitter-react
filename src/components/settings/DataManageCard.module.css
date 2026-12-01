@@ -1,0 +1,114 @@
+.data-tip {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-bottom: var(--space-2);
+  line-height: 1.6;
+}
+
+.data-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.data-counts span {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-translucent);
+  backdrop-filter: var(--glass-blur-light);
+  -webkit-backdrop-filter: var(--glass-blur-light);
+  border: 1px solid var(--glass-border);
+  padding: var(--space-1) 11px;
+  border-radius: var(--radius-pill);
+}
+
+.data-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reminder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reminder-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.reminder-title {
+  font-size: var(--fs-14);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.reminder-sub {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-top: 3px;
+  line-height: 1.5;
+}
+
+.reminder-block {
+  padding: var(--space-1) 0 10px;
+}
+
+/* 「首页备份提醒」开关：与上方「上次备份」文案拉开距离 */
+.backup-remind {
+  margin-top: 10px;
+  padding: 0;
+}
+
+.switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  min-height: 0;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--track-off);
+  transition: background var(--dur-slow) var(--ease-out);
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+}
+
+.switch.on {
+  background: var(--primary);
+}
+
+.switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--dur-enter) var(--spring);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.switch.on .switch-knob {
+  transform: translateX(20px);
+}
+
+.btn-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.export-ok {
+  font-size: var(--fs-sm);
+  color: var(--accent-green);
+  text-align: center;
+  margin: 0;
+}

@@ -207,12 +207,6 @@
   padding-top: 10px;
 }
 
-/* 数据管理卡里的「首页备份提醒」开关：与上方「上次备份」文案拉开距离 */
-.backup-remind {
-  margin-top: 10px;
-  padding: 0;
-}
-
 .reminder-param {
   display: flex;
   align-items: center;
@@ -259,45 +253,6 @@
 
 .switch.on .switch-knob {
   transform: translateX(20px);
-}
-
-.data-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-.data-counts span {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: var(--surface-translucent);
-  backdrop-filter: var(--glass-blur-light);
-  -webkit-backdrop-filter: var(--glass-blur-light);
-  border: 1px solid var(--glass-border);
-  padding: var(--space-1) 11px;
-  border-radius: var(--radius-pill);
-}
-
-.data-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.btn-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
-.export-ok {
-  font-size: var(--fs-sm);
-  color: var(--accent-green);
-  text-align: center;
-  margin: 0;
 }
 
 /* PC/平板：设置页为表单型页面，限宽居中避免内容被拉得过宽 */
