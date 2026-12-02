@@ -467,6 +467,18 @@ async function main() {
   const browser = await chromium.launch(launch)
   const context = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2 })
   const page = await context.newPage()
+  // 记录长延时唤醒（>=5s）：提醒循环改为按到期时间 setTimeout 后，应出现 5 分钟级别的单次唤醒，
+  // 而不是固定 60 秒轮询（旧实现为 setInterval(60_000)，不会产生长延时）
+  await page.addInitScript(() => {
+    const original = window.setTimeout
+    window.__wakeDelays = []
+    window.setTimeout = function (fn, delay, ...args) {
+      if (typeof delay === 'number' && delay >= 5000 && window.__wakeDelays.length < 200) {
+        window.__wakeDelays.push(delay)
+      }
+      return original.call(window, fn, delay, ...args)
+    }
+  })
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   page.on('console', (message) => {
     if (message.type() !== 'error') return
@@ -505,6 +517,19 @@ async function main() {
       scopedCfg?.diaper?.enabled === true &&
       reminderStore.migrated === '1',
     `reminders.1=${reminderStore.scoped ? '有' : '无'} · migrated=${reminderStore.migrated ?? '无'}`,
+  )
+
+  // 提醒精确调度（1.16.16 回归点）：无通知权限时按 5 分钟重试，不再是每分钟空转
+  let wakeDelays = []
+  for (let i = 0; i < 10; i++) {
+    wakeDelays = await page.evaluate(() => window.__wakeDelays ?? [])
+    if (wakeDelays.some((delay) => delay >= 300000)) break
+    await page.waitForTimeout(200)
+  }
+  check(
+    '提醒循环按到期时间唤醒（不再 60 秒轮询）',
+    wakeDelays.some((delay) => delay >= 300000),
+    `最长 ${Math.max(0, ...wakeDelays)}ms · 记录 ${wakeDelays.length} 次`,
   )
 
   const rows = await readCareLayout(page)
