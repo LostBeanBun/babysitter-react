@@ -4,10 +4,11 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { EChartsOption } from 'echarts'
 import ChartCard from '@/components/charts/ChartCard'
-import BaseModal from '@/components/common/BaseModal'
+import GrowthConclusionCard, { type GrowthConclusionItem } from '@/components/charts/GrowthConclusionCard'
+import WhoInfoModal from '@/components/charts/WhoInfoModal'
 import { whoData, type WhoField, type WhoPercentileKey } from '@/constants/whoGrowth'
 import { ageInMonths } from '@/utils/age'
-import { estimatePercentile, percentileBand, type PercentileBand } from '@/utils/growthPercentile'
+import { estimatePercentile, percentileBand } from '@/utils/growthPercentile'
 import { useChartTheme } from '@/hooks/useChartTheme'
 import { CHART_COLORS } from '@/constants'
 import { startOfDay } from '@/utils/format'
@@ -132,21 +133,12 @@ export default function GrowthCurveCharts({ babyName, gender, birthDate, records
   }
 
   /** 生长结论：把最新一次测量的百分位翻译成区间文案（不做诊断） */
-  interface GrowthConclusion {
-    field: WhoField
-    labelKey: string
-    value: number
-    unit: string
-    percentile: number
-    band: PercentileBand
-  }
-
   function conclusionFor(
     field: WhoField,
     points: { ts: number; value: number }[],
     unit: string,
     labelKey: string,
-  ): GrowthConclusion | null {
+  ): GrowthConclusionItem | null {
     const p = latestPercentile(field, points)
     if (p == null || points.length === 0) return null
     return {
@@ -165,7 +157,7 @@ export default function GrowthCurveCharts({ babyName, gender, birthDate, records
         conclusionFor('weight', weightPoints, 'kg', 'stats.babyWeight'),
         conclusionFor('length', heightPoints, 'cm', 'stats.babyHeight'),
         conclusionFor('hc', hcPoints, 'cm', 'stats.babyHead'),
-      ].filter((x): x is GrowthConclusion => x !== null),
+      ].filter((x): x is GrowthConclusionItem => x !== null),
     // conclusionFor 只依赖这些入参与 birthDate/whoPoints
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [weightPoints, heightPoints, hcPoints, birthDate, whoPoints],
@@ -387,59 +379,13 @@ export default function GrowthCurveCharts({ babyName, gender, birthDate, records
 
           {!hasGrowthData && <div className={`card ${s['empty-inline']}`}>{t('stats.growthEmptyBoth')}</div>}
 
-          {/* 生长结论：把最新百分位翻译成可读区间 */}
-          {conclusions.length > 0 && (
-            <div className={`card ${s['growth-conclusion']}`}>
-              <p className={s['gc-title']}>{t('stats.growthConclusionTitle')}</p>
-              <ul className={s['gc-list']}>
-                {conclusions.map((c) => (
-                  <li key={c.field} className={s['gc-row']}>
-                    <span className={s['gc-label']}>{t(c.labelKey)}</span>
-                    <span className={s['gc-value']}>
-                      {c.value.toFixed(1)}
-                      {c.unit}
-                    </span>
-                    <span className={s['gc-percentile']}>P{c.percentile}</span>
-                    <span className={`${s['gc-band']} ${s[c.band]}`}>{t(`stats.bands.${c.band}`)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className={s['gc-note']}>{t('stats.growthConclusionNote')}</p>
-            </div>
-          )}
+          <GrowthConclusionCard conclusions={conclusions} />
         </>
       ) : (
         <div className={`card ${s['empty-inline']}`}>{t('stats.growthCta', { name: babyName || t('common.baby') })}</div>
       )}
 
-      <BaseModal show={growthInfoOpen} title={t('stats.whoInfoTitle')} onClose={() => setGrowthInfoOpen(false)}>
-        <div className={s['who-info']}>
-          <p className={s['who-intro']}>{t('stats.whoIntro')}</p>
-          <ul className={s['who-list']}>
-            <li>
-              <b>P3</b>
-              <span>{t('stats.whoP3')}</span>
-            </li>
-            <li>
-              <b>P15</b>
-              <span>{t('stats.whoP15')}</span>
-            </li>
-            <li>
-              <b>P50</b>
-              <span>{t('stats.whoP50')}</span>
-            </li>
-            <li>
-              <b>P85</b>
-              <span>{t('stats.whoP85')}</span>
-            </li>
-            <li>
-              <b>P97</b>
-              <span>{t('stats.whoP97')}</span>
-            </li>
-          </ul>
-          <p className={s['who-range']}>{t('stats.whoRange')}</p>
-        </div>
-      </BaseModal>
+      <WhoInfoModal show={growthInfoOpen} onClose={() => setGrowthInfoOpen(false)} />
     </div>
   )
 }
