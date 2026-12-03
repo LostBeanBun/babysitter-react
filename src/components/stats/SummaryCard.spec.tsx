@@ -134,8 +134,10 @@ beforeEach(() => {
       { key: 'milk', tone: 'steady', change: null, currentDaily: 100, previousDaily: 100 },
     ],
   })
-  exportReportPng.mockClear()
-  shareOrDownloadReport.mockClear()
+  exportReportPng.mockReset()
+  exportReportPng.mockResolvedValue(undefined)
+  shareOrDownloadReport.mockReset()
+  shareOrDownloadReport.mockResolvedValue('shared')
   toast.mockClear()
 })
 
