@@ -1,0 +1,227 @@
+.overview-sub {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 400px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+}
+
+.summary-item {
+  background: var(--surface-translucent);
+  backdrop-filter: var(--glass-blur-light);
+  -webkit-backdrop-filter: var(--glass-blur-light);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  padding: 9px var(--space-2);
+  text-align: center;
+  transition: transform var(--dur-slow) var(--spring);
+  box-shadow: var(--shadow-glass);
+}
+
+.summary-item:active {
+  transform: scale(var(--tap-scale));
+}
+
+.summary-label {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summary-value {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--text);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.summary-sub {
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.report-btn {
+  margin-top: 12px;
+}
+
+.note-text {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin: var(--space-3) var(--space-1) var(--space-1);
+  line-height: 1.6;
+}
+
+/* —— 月报 —— */
+.month-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.month-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'label daily change'
+    'label prev prev';
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-translucent);
+  border: 1px solid var(--glass-border);
+}
+
+.month-row-label {
+  grid-area: label;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.month-row-daily {
+  grid-area: daily;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.month-row-change {
+  grid-area: change;
+  min-width: 52px;
+  text-align: right;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-row-change.up {
+  color: var(--primary);
+}
+
+.month-row-change.down {
+  color: var(--accent-green);
+}
+
+.month-row-change.none {
+  color: var(--text-muted);
+}
+
+.month-row-prev {
+  grid-area: prev;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.care-list,
+.velocity-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.care-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-translucent);
+  border: 1px solid var(--glass-border);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.care-icon {
+  flex-shrink: 0;
+  font-size: var(--fs-base);
+}
+
+.velocity-item {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-translucent);
+  border: 1px solid var(--glass-border);
+}
+
+.velocity-label {
+  min-width: 52px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.velocity-value {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.velocity-sub {
+  margin-left: auto;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 打印：卡片独立模块后类名哈希独立，需保留自身的打印规则 */
+@media print {
+  .report-btn,
+  .print-hint {
+    display: none !important;
+  }
+
+  .summary-item,
+  .month-row,
+  .care-item,
+  .velocity-item {
+    background: #fff !important;
+    border-color: #d9d9d9 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    break-inside: avoid;
+  }
+
+  .note-text,
+  .summary-sub,
+  .month-row-prev,
+  .velocity-sub {
+    color: #555 !important;
+  }
+}

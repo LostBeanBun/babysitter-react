@@ -2,17 +2,11 @@
 
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import CountUp from '@/components/common/CountUp'
 import MonthSwitcher from '@/components/stats/MonthSwitcher'
-import {
-  buildCareInsights,
-  buildGrowthVelocity,
-  buildMonthlyReport,
-  monthRange,
-  type GrowthVelocityItem,
-} from '@/services/monthlyReport'
+import MonthlyReportBody from '@/components/stats/MonthlyReportBody'
+import { buildCareInsights, buildGrowthVelocity, buildMonthlyReport, monthRange } from '@/services/monthlyReport'
 import type { RecordDatasets } from '@/services/stats'
-import { formatDuration, formatPercentChange, formatAmount } from '@/utils/format'
+import { formatDuration, formatAmount } from '@/utils/format'
 import type { Baby, GrowthRecord } from '@/types'
 import s from './MonthlyCard.module.css'
 
@@ -165,33 +159,8 @@ export default function MonthlyCard({
     return rows
   }, [careInsights, t])
 
-  /** 日均值：次数保留一位小数，避免低频指标被取整成 0 */
-  function formatDailyMetricValue(key: string, value: number): string {
-    if (key === 'sleepMs') return formatDuration(value)
-    if (
-      key === 'totalMilkAmount' ||
-      key === 'breastMilkAmount' ||
-      key === 'formulaAmount' ||
-      key === 'pumpAmount'
-    ) {
-      return formatAmount(value)
-    }
-    return t('common.times', { n: value.toFixed(1) })
-  }
-
-  function formatVelocity(v: GrowthVelocityItem): string {
-    if (v.rate == null) return '—'
-    return v.rateUnit === 'g/week'
-      ? t('stats.monthly.rateWeight', { value: Math.round(v.rate) })
-      : t('stats.monthly.rateLength', { value: v.rate.toFixed(1) })
-  }
-
-  function handlePrint() {
-    window.print()
-  }
-
   return (
-    <div className={`card ${s['overview-card']} ${s['monthly-card']}`}>
+    <div className={`card ${s['overview-card']}`}>
       <MonthSwitcher
         monthLabel={monthLabel}
         isCurrentMonth={monthOffset >= 0}
@@ -201,91 +170,14 @@ export default function MonthlyCard({
       />
 
       {monthly.hasData ? (
-        <>
-          <span className={s['overview-sub']}>{t('stats.monthly.sub', { days: monthDays })}</span>
-          <div className={s['summary-grid']}>
-            {monthSummaryItems.map((item) => (
-              <div key={item.label} className={s['summary-item']}>
-                <p className={s['summary-label']}>{item.label}</p>
-                <p className={s['summary-value']}>
-                  <CountUp value={item.num} format={item.format} />
-                </p>
-                <p className={s['summary-sub']}>{item.sub}</p>
-              </div>
-            ))}
-          </div>
-
-          <p className="section-title">{t('stats.monthly.compareTitle', { previous: previousMonthLabel })}</p>
-          <ul className={s['month-rows']}>
-            {monthly.rows.map((row) => (
-              <li key={row.key} className={s['month-row']}>
-                <span className={s['month-row-label']}>{t(row.label)}</span>
-                <span className={s['month-row-daily']}>
-                  {formatDailyMetricValue(row.key, row.currentDaily)}
-                </span>
-                <span
-                  className={`${s['month-row-change']} ${
-                    row.change === null ? s.none : row.change >= 0 ? s.up : s.down
-                  }`}
-                >
-                  {row.change === null ? '—' : formatPercentChange(row.change)}
-                </span>
-                <span className={s['month-row-prev']}>
-                  {t('stats.monthly.previousDaily', {
-                    value: formatDailyMetricValue(row.key, row.previousDaily),
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
-
-          <p className="section-title">{t('stats.monthly.careTitle')}</p>
-          {careInsightRows.length > 0 ? (
-            <ul className={s['care-list']}>
-              {careInsightRows.map((row) => (
-                <li key={row.key} className={s['care-item']}>
-                  <span className={s['care-icon']} aria-hidden="true">
-                    {row.icon}
-                  </span>
-                  <span>{row.text}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className={s['note-text']}>{t('stats.monthly.noInsight')}</p>
-          )}
-
-          {growthVelocity.length > 0 && (
-            <>
-              <p className="section-title">{t('stats.monthly.growthTitle')}</p>
-              <ul className={s['velocity-list']}>
-                {growthVelocity.map((v) => (
-                  <li key={v.field} className={s['velocity-item']}>
-                    <span className={s['velocity-label']}>{t(v.labelKey)}</span>
-                    <span className={s['velocity-value']}>{formatVelocity(v)}</span>
-                    <span className={s['velocity-sub']}>
-                      {t('stats.monthly.percentile', {
-                        value: v.percentile == null ? '—' : Math.round(v.percentile),
-                      })}
-                      {v.percentileDelta != null
-                        ? ` ${v.percentileDelta >= 0 ? '+' : ''}${Math.round(v.percentileDelta)}`
-                        : ''}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          <button
-            className={`btn btn-outline btn-block ${s['report-btn']}`}
-            type="button"
-            onClick={handlePrint}
-          >
-            {t('stats.monthly.print')}
-          </button>
-          <p className={`${s['note-text']} ${s['print-hint']}`}>{t('stats.monthly.printHint')}</p>
-        </>
+        <MonthlyReportBody
+          monthDays={monthDays}
+          summaryItems={monthSummaryItems}
+          rows={monthly.rows}
+          previousLabel={previousMonthLabel}
+          careRows={careInsightRows}
+          velocity={growthVelocity}
+        />
       ) : (
         <p className={s['note-text']}>{t('stats.monthly.noData')}</p>
       )}
