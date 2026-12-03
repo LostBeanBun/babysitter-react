@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReminderParam from '@/components/settings/ReminderParam'
+import ReminderToggle from '@/components/settings/ReminderToggle'
 import { MS_PER_HOUR } from '@/constants'
 import {
   clampIntervalHours,
@@ -170,20 +171,12 @@ export default function ReminderCard({ activeBaby }: { activeBaby: Baby | null }
       {reminders &&
         reminderRows.map((r) => (
           <div key={r.type} className={s['reminder-block']}>
-            <div className={s['reminder-row']}>
-              <div className={s['reminder-info']}>
-                <p className={s['reminder-title']}>{r.title}</p>
-                <p className={s['reminder-sub']}>{r.sub}</p>
-              </div>
-              <button
-                className={`${s.switch} ${reminders[r.type].enabled ? s.on : ''}`}
-                role="switch"
-                aria-checked={reminders[r.type].enabled}
-                onClick={() => toggleReminder(r.type)}
-              >
-                <span className={s['switch-knob']} />
-              </button>
-            </div>
+            <ReminderToggle
+              title={r.title}
+              sub={r.sub}
+              enabled={reminders[r.type].enabled}
+              onToggle={() => toggleReminder(r.type)}
+            />
             {reminders[r.type].enabled && r.type !== 'vaccination' && (
               <div className={s['reminder-param']}>
                 {r.type === 'feed' && (
@@ -251,20 +244,12 @@ export default function ReminderCard({ activeBaby }: { activeBaby: Baby | null }
       {/* 免打扰时段：区间内不发系统通知，页面内提醒条保留 */}
       {reminders && (
         <div className={s['reminder-block']}>
-          <div className={s['reminder-row']}>
-            <div className={s['reminder-info']}>
-              <p className={s['reminder-title']}>{t('reminders.quietTitle')}</p>
-              <p className={s['reminder-sub']}>{t('reminders.quietSub')}</p>
-            </div>
-            <button
-              className={`${s.switch} ${reminders.quiet.enabled ? s.on : ''}`}
-              role="switch"
-              aria-checked={reminders.quiet.enabled}
-              onClick={toggleQuiet}
-            >
-              <span className={s['switch-knob']} />
-            </button>
-          </div>
+          <ReminderToggle
+            title={t('reminders.quietTitle')}
+            sub={t('reminders.quietSub')}
+            enabled={reminders.quiet.enabled}
+            onToggle={toggleQuiet}
+          />
           {reminders.quiet.enabled && (
             <div className={s['reminder-param']}>
               <ReminderParam
