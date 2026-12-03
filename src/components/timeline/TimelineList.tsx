@@ -16,7 +16,7 @@ import type {
 } from '@/types'
 import { buildTimelineEntries } from '@/services/timeline'
 import type { TimelineEntry } from '@/services/timeline'
-import { formatTime } from '@/utils/format'
+import TimelineItem from '@/components/timeline/TimelineItem'
 import s from './TimelineList.module.css'
 
 export type { TimelineEntry, TimelineKind } from '@/services/timeline'
@@ -51,7 +51,7 @@ const INITIAL_GROUPS = 10
 const GROUP_MOUNT_MARGIN = '200px 0px'
 
 export default function TimelineList(props: TimelineListProps) {
-  const { t, i18n } = useTranslation()
+  const { i18n } = useTranslation()
   const locale = i18n.language || 'zh-CN'
   const {
     feedings,
@@ -162,68 +162,40 @@ export default function TimelineList(props: TimelineListProps) {
     return e.kind + '-' + e.id
   }
 
-  function renderEntry(e: TimelineEntry, isTimelineItem = false) {
-    const key = entryKey(e)
-    const deleting = deletingKey != null && deletingKey === key
-    const selected = selectedKey != null && selectedKey === key
-    const classes = [s['tl-item']]
-    if (isTimelineItem) classes.push(s['tl-timeline-item'])
-    if (deleting) classes.push(s['tl-deleting'])
-    if (savedKey === key) classes.push(s['tl-saved'])
-    if (selected) classes.push(s['tl-selected'])
-
-    return (
-      <div
-        key={key}
-        className={classes.join(' ')}
-        aria-current={selected ? 'true' : undefined}
-        onClick={() => onEdit?.(e)}
-      >
-        {isTimelineItem ? (
-          <div
-            className={`${s['tl-icon']} ${s['tl-timeline-node']}`}
-            style={{ color: e.kindColor, borderColor: e.kindColor }}
-          >
-            <span>{e.icon}</span>
-          </div>
-        ) : (
-          <div className={s['tl-icon']} style={{ background: e.color + '22' }}>
-            <span>{e.icon}</span>
-          </div>
-        )}
-        <div className={s['tl-body']}>
-          <div className={s['tl-title-row']}>
-            <span className={s['tl-title']}>{e.title}</span>
-            <span className={s['tl-time']}>{e.timeLabel ?? formatTime(e.time)}</span>
-          </div>
-          <p className={s['tl-detail']}>{e.detail}</p>
-        </div>
-        <button
-          className={s['tl-delete']}
-          aria-label={t('timeline.deleted')}
-          onClick={(ev) => {
-            ev.stopPropagation()
-            onDelete?.(e)
-          }}
-        >
-          ✕
-        </button>
-      </div>
-    )
-  }
-
   return (
     <div className="timeline" ref={rootRef}>
       {entries.length === 0 && empty ? (
         empty
       ) : !grouped ? (
-        entries.map((e) => renderEntry(e))
+        entries.map((e) => (
+          <TimelineItem
+            key={entryKey(e)}
+            entry={e}
+            deleting={deletingKey != null && deletingKey === entryKey(e)}
+            saved={savedKey === entryKey(e)}
+            selected={selectedKey != null && selectedKey === entryKey(e)}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        ))
       ) : (
         <>
           {groupedEntries!.map(([day, items], idx) => (
             <div key={day} className={s['tl-group']} data-tl-group="1" data-day={day}>
               <p className={s['tl-day']}>{day}</p>
-              {isGroupMounted(day, idx) && items.map((e) => renderEntry(e, true))}
+              {isGroupMounted(day, idx) &&
+                items.map((e) => (
+                  <TimelineItem
+                    key={entryKey(e)}
+                    entry={e}
+                    timeline
+                    deleting={deletingKey != null && deletingKey === entryKey(e)}
+                    saved={savedKey === entryKey(e)}
+                    selected={selectedKey != null && selectedKey === entryKey(e)}
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                  />
+                ))}
             </div>
           ))}
         </>
