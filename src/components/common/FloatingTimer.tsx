@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useActiveTimer } from '@/hooks/useActiveTimer'
 import { useSleepModal } from '@/hooks/useSleepModal'
 import { formatTime } from '@/utils/format'
-import s from './FloatingTimer.module.css'
+import FloatingBall from '@/components/common/FloatingBall'
 
 export interface FloatingTimerProps {
   active: boolean
@@ -219,6 +219,8 @@ export default function FloatingTimer({ active, onOpen }: FloatingTimerProps) {
       flushDragMove()
       saveBallPos(id, getBallState(id))
       draggingIdRef.current = null
+      // 立即重渲染，清掉 dragging 类（否则要等下一次计时 tick 才恢复毛玻璃）
+      setTick((v) => v + 1)
     }
   }
 
@@ -261,30 +263,22 @@ export default function FloatingTimer({ active, onOpen }: FloatingTimerProps) {
         const state = getBallState(rec.id)
         const config = CONFIG[rec.kind]
         return (
-          <div
+          <FloatingBall
             key={rec.id}
-            className={draggingIdRef.current === rec.id ? `${s['floating-ball']} ${s.dragging}` : s['floating-ball']}
-            style={
-              {
-                top: state.posY + 'px',
-                left: state.posX + 'px',
-                '--ball-color': config?.color ?? '#e8906c',
-                '--ball-bg': config?.bg ?? 'rgba(232,144,108,0.12)',
-              } as React.CSSProperties
-            }
+            icon={config?.icon ?? '⏱️'}
+            label={config ? t(config.labelKey) : rec.kind}
+            time={formatTime(rec.startTime)}
+            posX={state.posX}
+            posY={state.posY}
+            color={config?.color ?? '#e8906c'}
+            bg={config?.bg ?? 'rgba(232, 144, 108, 0.12)'}
+            dragging={draggingIdRef.current === rec.id}
             onPointerDown={(e) => onPointerDown(rec.id, e)}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
             onClick={() => handleOpen(rec.id)}
-          >
-            <span className={s['fb-icon']}>{config?.icon ?? '⏱️'}</span>
-            <div className={s['fb-body']}>
-              <span className={s['fb-label']}>{config ? t(config.labelKey) : rec.kind}</span>
-              <span className={s['fb-time']}>{formatTime(rec.startTime)}</span>
-            </div>
-            <div className={s['fb-pulse']} />
-          </div>
+          />
         )
       })}
 
@@ -294,25 +288,17 @@ export default function FloatingTimer({ active, onOpen }: FloatingTimerProps) {
         .map((g) => {
           const config = CONFIG[g.kind]
           return (
-            <div
+            <FloatingBall
               key={`ghost-${g.id}`}
-              className={`${s['floating-ball']} ${s.leaving}`}
-              style={
-                {
-                  top: g.posY + 'px',
-                  left: g.posX + 'px',
-                  '--ball-color': config?.color ?? '#e8906c',
-                  '--ball-bg': config?.bg ?? 'rgba(232,144,108,0.12)',
-                } as React.CSSProperties
-              }
-            >
-              <span className={s['fb-icon']}>{config?.icon ?? '⏱️'}</span>
-              <div className={s['fb-body']}>
-                <span className={s['fb-label']}>{config ? t(config.labelKey) : g.kind}</span>
-                <span className={s['fb-time']}>{formatTime(g.startTime)}</span>
-              </div>
-              <div className={s['fb-pulse']} />
-            </div>
+              icon={config?.icon ?? '⏱️'}
+              label={config ? t(config.labelKey) : g.kind}
+              time={formatTime(g.startTime)}
+              posX={g.posX}
+              posY={g.posY}
+              color={config?.color ?? '#e8906c'}
+              bg={config?.bg ?? 'rgba(232, 144, 108, 0.12)'}
+              leaving
+            />
           )
         })}
     </>
