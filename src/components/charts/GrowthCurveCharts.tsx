@@ -6,13 +6,14 @@ import type { EChartsOption } from 'echarts'
 import GrowthConclusionCard, { type GrowthConclusionItem } from '@/components/charts/GrowthConclusionCard'
 import GrowthMetricChart from '@/components/charts/GrowthMetricChart'
 import WhoInfoModal from '@/components/charts/WhoInfoModal'
-import { whoData, type WhoField, type WhoPercentileKey } from '@/constants/whoGrowth'
+import { whoData, type WhoField } from '@/constants/whoGrowth'
 import { ageInMonths } from '@/utils/age'
 import { estimatePercentile, percentileBand } from '@/utils/growthPercentile'
 import { useChartTheme } from '@/hooks/useChartTheme'
 import { CHART_COLORS } from '@/constants'
-import { startOfDay } from '@/utils/format'
+import { startOfDay, addMonths } from '@/utils/format'
 import type { BabyGender, GrowthRecord } from '@/types'
+import { growthChartOption } from '@/services/chartOptions'
 import s from './GrowthCurveCharts.module.css'
 
 export interface GrowthCurveChartsProps {
@@ -57,12 +58,7 @@ export default function GrowthCurveCharts({ babyName, gender, birthDate, records
 
   /** 月龄 → 日历日期时间戳（出生日 + n 个自然月，处理月末溢出） */
   function monthToTs(month: number): number {
-    const d = new Date(birthTs)
-    const m = d.getMonth() + Math.floor(month)
-    const y = d.getFullYear() + Math.floor(m / 12)
-    const mm = ((m % 12) + 12) % 12
-    const day = Math.min(d.getDate(), new Date(y, mm + 1, 0).getDate())
-    return new Date(y, mm, day).getTime()
+    return addMonths(birthTs, Math.floor(month))
   }
 
   const weightPoints = useMemo(
@@ -97,11 +93,6 @@ export default function GrowthCurveCharts({ babyName, gender, birthDate, records
     ...heightPoints.map((p) => p.ts),
     ...hcPoints.map((p) => p.ts),
   )
-
-  /** WHO 参考线数据（x 为月龄对应的日历日期时间戳） */
-  function whoSeries(field: WhoField, key: WhoPercentileKey): [number, number][] {
-    return whoPoints.filter((p) => p.month <= growthXMax).map((p) => [monthToTs(p.month), p[field][key]])
-  }
 
   /** 时间轴标签：M/D（跨年显示 YY/M/D，保持标签紧凑避免重叠） */
   const tsAxisLabel = (v: number) => {
@@ -163,160 +154,70 @@ export default function GrowthCurveCharts({ babyName, gender, birthDate, records
     [weightPoints, heightPoints, hcPoints, birthDate, whoPoints],
   )
 
-  /** 趋势图 tooltip：显示日期 + 各系列数值，用户数据行附加估算百分位 */
-  const growthTooltip = (unit: string, field: WhoField, label: string) => ({
-    trigger: 'axis' as const,
-    formatter: (params: unknown) => {
-      const list = params as Array<{ seriesName: string; marker: string; value?: [number, number] }>
-      const first = list.find((p) => Array.isArray(p.value))
-      if (!first?.value) return ''
-      const d = new Date(first.value[0])
-      const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      const month = birthDate ? ageInMonths(birthDate, first.value[0]) : null
-      const lines = list.map((p) => {
-        const v = Array.isArray(p.value) ? p.value[1] : null
-        let line = `${p.marker}${p.seriesName}: ${v != null ? Number(v).toFixed(1) : '-'} ${unit}`
-        if (v != null && month != null && p.seriesName === label) {
-          line += ` ≈ P${estimatePercentile(whoPoints, month, field, v)}`
-        }
-        return line
-      })
-      return `<b>${dateStr}</b><br/>${lines.join('<br/>')}`
-    },
-  })
-
-  /** WHO 参考线颜色（P15/P85 更浅，突出 P3-P97 区间；暗色下整体加深避免刺眼） */
-  const WHO_LINE_COLORS = useMemo<Record<WhoPercentileKey, string>>(
-    () => ({
-      p97: whoColors.mid,
-      p85: whoColors.soft,
-      p50: whoColors.strong,
-      p15: whoColors.soft,
-      p3: whoColors.mid,
-    }),
-    [whoColors],
+  const weightOption = useMemo(
+    () =>
+      growthChartOption({
+        theme: { axisColor, axisLineColor, splitLineColor },
+        whoColors,
+        points: weightPoints,
+        field: 'weight',
+        label: t('stats.babyWeight'),
+        unit: 'kg',
+        color: CHART_COLORS.feedAmount,
+        xMin: growthXMin,
+        xMax: growthXMaxTs,
+        birthTs,
+        maxMonth: growthXMax,
+        birthDate,
+        whoPoints,
+        xLabel: tsAxisLabel,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [axisColor, axisLineColor, splitLineColor, whoColors, growthXMin, growthXMaxTs, growthXMax, weightPoints, t, whoPoints, birthTs, birthDate],
   )
 
-  function growthSeries(
-    field: WhoField,
-    data: { ts: number; value: number }[],
-    mainColor: string,
-    label: string,
-  ): EChartsOption['series'] {
-    const keys: WhoPercentileKey[] = ['p97', 'p85', 'p50', 'p15', 'p3']
-    const series: NonNullable<EChartsOption['series']> = keys.map((k) => ({
-      name: k.toUpperCase(),
-      type: 'line',
-      data: whoSeries(field, k),
-      symbol: 'none',
-      smooth: 0.4,
-      lineStyle: { width: 1, color: WHO_LINE_COLORS[k], type: 'dashed' },
-      itemStyle: { color: WHO_LINE_COLORS[k] },
-    }))
-    series.push({
-      name: label,
-      type: 'line',
-      data: data.map((p) => [p.ts, p.value]),
-      smooth: true,
-      symbol: 'circle',
-      symbolSize: 7,
-      lineStyle: { width: 2.5, color: mainColor },
-      itemStyle: { color: mainColor },
-    })
-    return series
-  }
-
-  const weightOption = useMemo<EChartsOption>(
-    () => ({
-      grid: { left: 44, right: 16, top: 34, bottom: 30 },
-      legend: {
-        top: 4,
-        left: 'center',
-        itemWidth: 14,
-        itemHeight: 8,
-        itemGap: 12,
-        textStyle: { fontSize: 10, color: axisColor },
-      },
-      xAxis: {
-        type: 'value',
-        min: growthXMin,
-        max: growthXMaxTs,
-        axisLabel: { color: axisColor, fontSize: 10, formatter: tsAxisLabel, hideOverlap: true },
-        axisLine: { lineStyle: { color: axisLineColor } },
-      },
-      yAxis: {
-        type: 'value',
-        scale: true,
-        axisLabel: { color: axisColor, fontSize: 10, formatter: (v: number) => `${v}kg`, hideOverlap: true },
-        splitLine: { lineStyle: { color: splitLineColor } },
-      },
-      tooltip: growthTooltip('kg', 'weight', t('stats.babyWeight')),
-      series: growthSeries('weight', weightPoints, CHART_COLORS.feedAmount, t('stats.babyWeight')),
-    }),
+  const heightOption = useMemo(
+    () =>
+      growthChartOption({
+        theme: { axisColor, axisLineColor, splitLineColor },
+        whoColors,
+        points: heightPoints,
+        field: 'length',
+        label: t('stats.babyHeight'),
+        unit: 'cm',
+        color: CHART_COLORS.sleep,
+        xMin: growthXMin,
+        xMax: growthXMaxTs,
+        birthTs,
+        maxMonth: growthXMax,
+        birthDate,
+        whoPoints,
+        xLabel: tsAxisLabel,
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [axisColor, axisLineColor, splitLineColor, growthXMin, growthXMaxTs, growthXMax, weightPoints, t, WHO_LINE_COLORS, whoPoints, birthTs, birthDate],
+    [axisColor, axisLineColor, splitLineColor, whoColors, growthXMin, growthXMaxTs, growthXMax, heightPoints, t, whoPoints, birthTs, birthDate],
   )
 
-  const heightOption = useMemo<EChartsOption>(
-    () => ({
-      grid: { left: 44, right: 16, top: 34, bottom: 30 },
-      legend: {
-        top: 4,
-        left: 'center',
-        itemWidth: 14,
-        itemHeight: 8,
-        itemGap: 12,
-        textStyle: { fontSize: 10, color: axisColor },
-      },
-      xAxis: {
-        type: 'value',
-        min: growthXMin,
-        max: growthXMaxTs,
-        axisLabel: { color: axisColor, fontSize: 10, formatter: tsAxisLabel, hideOverlap: true },
-        axisLine: { lineStyle: { color: axisLineColor } },
-      },
-      yAxis: {
-        type: 'value',
-        scale: true,
-        axisLabel: { color: axisColor, fontSize: 10, formatter: (v: number) => `${v}cm`, hideOverlap: true },
-        splitLine: { lineStyle: { color: splitLineColor } },
-      },
-      tooltip: growthTooltip('cm', 'length', t('stats.babyHeight')),
-      series: growthSeries('length', heightPoints, CHART_COLORS.sleep, t('stats.babyHeight')),
-    }),
+  const hcOption = useMemo(
+    () =>
+      growthChartOption({
+        theme: { axisColor, axisLineColor, splitLineColor },
+        whoColors,
+        points: hcPoints,
+        field: 'hc',
+        label: t('stats.babyHead'),
+        unit: 'cm',
+        color: '#6AB0D8',
+        xMin: growthXMin,
+        xMax: growthXMaxTs,
+        birthTs,
+        maxMonth: growthXMax,
+        birthDate,
+        whoPoints,
+        xLabel: tsAxisLabel,
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [axisColor, axisLineColor, splitLineColor, growthXMin, growthXMaxTs, growthXMax, heightPoints, t, WHO_LINE_COLORS, whoPoints, birthTs, birthDate],
-  )
-
-  const hcOption = useMemo<EChartsOption>(
-    () => ({
-      grid: { left: 44, right: 16, top: 34, bottom: 30 },
-      legend: {
-        top: 4,
-        left: 'center',
-        itemWidth: 14,
-        itemHeight: 8,
-        itemGap: 12,
-        textStyle: { fontSize: 10, color: axisColor },
-      },
-      xAxis: {
-        type: 'value',
-        min: growthXMin,
-        max: growthXMaxTs,
-        axisLabel: { color: axisColor, fontSize: 10, formatter: tsAxisLabel, hideOverlap: true },
-        axisLine: { lineStyle: { color: axisLineColor } },
-      },
-      yAxis: {
-        type: 'value',
-        scale: true,
-        axisLabel: { color: axisColor, fontSize: 10, formatter: (v: number) => `${v}cm`, hideOverlap: true },
-        splitLine: { lineStyle: { color: splitLineColor } },
-      },
-      tooltip: growthTooltip('cm', 'hc', t('stats.babyHead')),
-      series: growthSeries('hc', hcPoints, '#6AB0D8', t('stats.babyHead')),
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [axisColor, axisLineColor, splitLineColor, growthXMin, growthXMaxTs, growthXMax, hcPoints, t, WHO_LINE_COLORS, whoPoints, birthTs, birthDate],
+    [axisColor, axisLineColor, splitLineColor, whoColors, growthXMin, growthXMaxTs, growthXMax, hcPoints, t, whoPoints, birthTs, birthDate],
   )
 
   const weightSubtitle = growthSubtitle('weight', weightPoints)
