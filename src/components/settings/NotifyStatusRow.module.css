@@ -1,0 +1,44 @@
+.notify-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: var(--space-1) 0 var(--space-3);
+  padding: var(--space-1) 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.notify-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.notify-text {
+  line-height: 1.5;
+}
+
+.notify-status--ok {
+  color: var(--accent-green);
+  background: var(--accent-green-soft);
+}
+
+.notify-status--warn {
+  color: var(--accent-yellow);
+  background: var(--accent-yellow-soft);
+}
+
+.notify-status--danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.notify-status--muted {
+  color: var(--text-muted);
+  background: var(--surface-2);
+}

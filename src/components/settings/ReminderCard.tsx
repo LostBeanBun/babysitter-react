@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReminderParam from '@/components/settings/ReminderParam'
 import ReminderToggle from '@/components/settings/ReminderToggle'
+import NotifyStatusRow from '@/components/settings/NotifyStatusRow'
 import { MS_PER_HOUR } from '@/constants'
 import {
   clampIntervalHours,
@@ -42,36 +43,6 @@ export default function ReminderCard({ activeBaby }: { activeBaby: Baby | null }
     document.addEventListener('visibilitychange', refresh)
     return () => document.removeEventListener('visibilitychange', refresh)
   }, [])
-
-  /** 通知状态文案（iOS 未安装 / 权限被拒时给出可操作提示） */
-  function notifyStatusLabel(status: NotifyStatus): string {
-    switch (status) {
-      case 'granted':
-        return t('settings.notifyGranted')
-      case 'default':
-        return t('settings.notifyDefault')
-      case 'denied':
-        return t('settings.notifyDenied')
-      case 'ios-install':
-        return t('settings.notifyIosInstall')
-      default:
-        return t('settings.notifyUnsupported')
-    }
-  }
-
-  function notifyStatusTone(status: NotifyStatus): string {
-    switch (status) {
-      case 'granted':
-        return 'ok'
-      case 'denied':
-        return 'danger'
-      case 'default':
-      case 'ios-install':
-        return 'warn'
-      default:
-        return 'muted'
-    }
-  }
 
   async function toggleReminder(type: ReminderType) {
     if (!reminders) return
@@ -164,10 +135,7 @@ export default function ReminderCard({ activeBaby }: { activeBaby: Baby | null }
       <p className={`${s['data-tip']} ${s['reminder-scope']}`}>
         {activeBaby ? t('settings.reminderScope', { name: activeBaby.name }) : t('settings.reminderScopeNoBaby')}
       </p>
-      <div className={`${s['notify-status']} ${s[`notify-status--${notifyStatusTone(notifyStatus)}`] ?? ''}`}>
-        <span className={s['notify-dot']} aria-hidden="true" />
-        <span className={s['notify-text']}>{notifyStatusLabel(notifyStatus)}</span>
-      </div>
+      <NotifyStatusRow status={notifyStatus} />
       {reminders &&
         reminderRows.map((r) => (
           <div key={r.type} className={s['reminder-block']}>
