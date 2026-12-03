@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { EChartsOption } from 'echarts'
-import ChartCard from '@/components/charts/ChartCard'
 import GrowthConclusionCard, { type GrowthConclusionItem } from '@/components/charts/GrowthConclusionCard'
+import GrowthMetricChart from '@/components/charts/GrowthMetricChart'
 import WhoInfoModal from '@/components/charts/WhoInfoModal'
 import { whoData, type WhoField, type WhoPercentileKey } from '@/constants/whoGrowth'
 import { ageInMonths } from '@/utils/age'
@@ -323,59 +323,37 @@ export default function GrowthCurveCharts({ babyName, gender, birthDate, records
   const heightSubtitle = growthSubtitle('length', heightPoints)
   const hcSubtitle = growthSubtitle('hc', hcPoints)
 
-  const infoBtn = (
-    <button
-      type="button"
-      className={s['growth-info-btn']}
-      aria-label={t('stats.whoInfoTitle')}
-      onClick={() => setGrowthInfoOpen(true)}
-    >
-      ?
-    </button>
-  )
-
   return (
     <div className="growth-curve-charts">
       {hasBirthDate ? (
         <>
-          {weightPoints.length > 0 ? (
-            <ChartCard
-              title={t('stats.growthTitle')}
-              subtitle={weightSubtitle}
-              option={weightOption}
-              titleAction={infoBtn}
-            />
-          ) : (
-            hasGrowthData && (
-              <ChartCard title={t('stats.growthTitle')} subtitle={t('stats.growthEmpty')} option={emptyOption} />
-            )
-          )}
-
-          {heightPoints.length > 0 ? (
-            <ChartCard
-              title={t('stats.heightTitle')}
-              subtitle={heightSubtitle}
-              option={heightOption}
-              titleAction={infoBtn}
-            />
-          ) : (
-            hasGrowthData && (
-              <ChartCard title={t('stats.heightTitle')} subtitle={t('stats.heightEmpty')} option={emptyOption} />
-            )
-          )}
-
-          {hcPoints.length > 0 ? (
-            <ChartCard
-              title={t('stats.hcTitle')}
-              subtitle={hcSubtitle}
-              option={hcOption}
-              titleAction={infoBtn}
-            />
-          ) : (
-            hasGrowthData && (
-              <ChartCard title={t('stats.hcTitle')} subtitle={t('stats.hcEmpty')} option={emptyOption} />
-            )
-          )}
+          <GrowthMetricChart
+            title={t('stats.growthTitle')}
+            subtitle={weightSubtitle}
+            hasData={weightPoints.length > 0}
+            option={weightOption}
+            emptySubtitle={hasGrowthData ? t('stats.growthEmpty') : ''}
+            emptyOption={emptyOption}
+            onShowInfo={() => setGrowthInfoOpen(true)}
+          />
+          <GrowthMetricChart
+            title={t('stats.heightTitle')}
+            subtitle={heightSubtitle}
+            hasData={heightPoints.length > 0}
+            option={heightOption}
+            emptySubtitle={hasGrowthData ? t('stats.heightEmpty') : ''}
+            emptyOption={emptyOption}
+            onShowInfo={() => setGrowthInfoOpen(true)}
+          />
+          <GrowthMetricChart
+            title={t('stats.hcTitle')}
+            subtitle={hcSubtitle}
+            hasData={hcPoints.length > 0}
+            option={hcOption}
+            emptySubtitle={hasGrowthData ? t('stats.hcEmpty') : ''}
+            emptyOption={emptyOption}
+            onShowInfo={() => setGrowthInfoOpen(true)}
+          />
 
           {!hasGrowthData && <div className={`card ${s['empty-inline']}`}>{t('stats.growthEmptyBoth')}</div>}
 
