@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import CountUp from '@/components/common/CountUp'
+import MonthSwitcher from '@/components/stats/MonthSwitcher'
 import {
   buildCareInsights,
   buildGrowthVelocity,
@@ -47,7 +48,6 @@ export default function MonthlyCard({
   const growthVelocity = useMemo(() => buildGrowthVelocity(growths, activeBaby ?? undefined), [growths, activeBaby])
 
   const monthDays = Math.max(1, monthly.current.dayCount)
-  const isCurrentMonth = monthOffset >= 0
 
   function monthLabelOf(start: number): string {
     const d = new Date(start)
@@ -192,31 +192,13 @@ export default function MonthlyCard({
 
   return (
     <div className={`card ${s['overview-card']} ${s['monthly-card']}`}>
-      <div className={s['month-switch']}>
-        <button
-          className={s['month-nav']}
-          type="button"
-          aria-label={t('stats.monthly.prevMonth')}
-          onClick={() => onMonthOffsetChange(monthOffset - 1)}
-        >
-          ‹
-        </button>
-        <span className={s['month-label']}>{monthLabel}</span>
-        <button
-          className={s['month-nav']}
-          type="button"
-          aria-label={t('stats.monthly.nextMonth')}
-          disabled={isCurrentMonth}
-          onClick={() => onMonthOffsetChange(monthOffset + 1)}
-        >
-          ›
-        </button>
-        {!isCurrentMonth && (
-          <button className={s['month-back']} type="button" onClick={() => onMonthOffsetChange(0)}>
-            {t('stats.monthly.backToCurrent')}
-          </button>
-        )}
-      </div>
+      <MonthSwitcher
+        monthLabel={monthLabel}
+        isCurrentMonth={monthOffset >= 0}
+        onPrev={() => onMonthOffsetChange(monthOffset - 1)}
+        onNext={() => onMonthOffsetChange(monthOffset + 1)}
+        onBack={() => onMonthOffsetChange(0)}
+      />
 
       {monthly.hasData ? (
         <>
