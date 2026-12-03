@@ -6,10 +6,9 @@ import { useRecordsLive } from '@/hooks/useRecordsLive'
 import { useNow } from '@/hooks/useNow'
 import PageHeader from '@/components/common/PageHeader'
 import CountUp from '@/components/common/CountUp'
-import ChartCard from '@/components/charts/ChartCard'
-import GrowthCurveCharts from '@/components/charts/GrowthCurveCharts'
 import CompareCard from '@/components/stats/CompareCard'
 import SummaryCard from '@/components/stats/SummaryCard'
+import TrendCard from '@/components/stats/TrendCard'
 import { useBabies } from '@/stores/baby'
 import {
   buildDailySeries,
@@ -23,16 +22,7 @@ import {
   type RecordDatasets,
 } from '@/services/stats'
 import { MS_PER_DAY } from '@/constants'
-import {
-  milkTrendOption,
-  sleepTrendOption,
-  diaperTrendOption,
-  pumpTrendOption,
-  temperatureTrendOption,
-  type ChartThemeColors,
-} from '@/services/chartOptions'
 import { formatDuration, formatPercentChange, formatAmount, startOfDay, formatDate } from '@/utils/format'
-import { useChartTheme } from '@/hooks/useChartTheme'
 import { buildRangeInsight, type InsightItem } from '@/services/insights'
 import {
   buildCareInsights,
@@ -65,13 +55,9 @@ import type {
 } from '@/types'
 import s from './StatsView.module.css'
 
-/** y 轴刻度缩写（纯函数，组件外定义避免每次渲染产生新引用） */
-const yFormatter = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v))
-
 export default function StatsView() {
   const { t } = useTranslation()
   const { activeBabyId, activeBaby } = useBabies()
-  const { axisColor, axisLineColor, splitLineColor } = useChartTheme()
 
   useEffect(() => {
     document.title = `${t('nav.stats')} · ${t('app.name')}`
@@ -149,23 +135,6 @@ export default function StatsView() {
     [datasets, previousStart, rangeStart, now],
   )
   const comparisons = useMemo<ComparisonResult[]>(() => compareRanges(currentAgg, previousAgg), [currentAgg, previousAgg])
-
-  // 格式化轴标签
-  const xLabels = useMemo(() => days.map((d) => d.date.slice(5).replace('-', '/')), [days])
-
-  /** 图表主题色：与 useChartTheme 同源，供 chartOptions 复用 */
-  const chartTheme = useMemo<ChartThemeColors>(
-    () => ({ axisColor, axisLineColor, splitLineColor }),
-    [axisColor, axisLineColor, splitLineColor],
-  )
-
-  // —— 趋势图配置（builder 已抽至 services/chartOptions，两端共用同一份） ——
-  const trendArgs = useMemo(() => ({ days, xLabels, theme: chartTheme, t, yFormatter }), [days, xLabels, chartTheme, t])
-  const milkOption = useMemo(() => milkTrendOption(trendArgs), [trendArgs])
-  const sleepOption = useMemo(() => sleepTrendOption(trendArgs), [trendArgs])
-  const diaperOption = useMemo(() => diaperTrendOption(trendArgs), [trendArgs])
-  const pumpOption = useMemo(() => pumpTrendOption(trendArgs), [trendArgs])
-  const temperatureOption = useMemo(() => temperatureTrendOption(trendArgs), [trendArgs])
 
   /** 日均值：次数保留一位小数，避免低频指标被取整成 0（月报环比用） */
   function formatDailyMetricValue(key: string, value: number): string {
@@ -399,38 +368,14 @@ export default function StatsView() {
 
       {/* 趋势：趋势图 + 成长曲线 */}
       {activeView === 'trend' && (
-        <>
-          <div className={s['trend-grid']}>
-            <ChartCard
-              title={t('stats.charts.milkTitle')}
-              subtitle={`${rangeLabel} · ${t('stats.charts.milkSub')}`}
-              option={milkOption}
-            />
-            <ChartCard title={t('stats.charts.sleepTitle')} subtitle={rangeLabel} option={sleepOption} />
-            <ChartCard
-              title={t('stats.charts.diaperTitle')}
-              subtitle={`${rangeLabel} · ${t('stats.charts.diaperSub')}`}
-              option={diaperOption}
-            />
-            <ChartCard title={t('stats.charts.pumpTitle')} subtitle={rangeLabel} option={pumpOption} />
-            <ChartCard
-              title={t('stats.charts.temperatureTitle')}
-              subtitle={`${rangeLabel} · ${t('stats.charts.temperatureSub')}`}
-              option={temperatureOption}
-            />
-          </div>
-
-          {/* 成长曲线 */}
-          <p className="section-title">{t('stats.growthSection')}</p>
-          <GrowthCurveCharts
-            babyName={activeBaby?.name ?? ''}
-            gender={activeBaby?.gender}
-            birthDate={activeBaby?.birthDate}
-            records={growths}
-          />
-
-          <p className={s['note-text']}>{t('stats.noteText')}</p>
-        </>
+        <TrendCard
+          days={days}
+          rangeLabel={rangeLabel}
+          babyName={activeBaby?.name ?? ''}
+          gender={activeBaby?.gender}
+          birthDate={activeBaby?.birthDate}
+          records={growths}
+        />
       )}
 
       {/* 对比：与上一周期对比 */}

@@ -1,0 +1,19 @@
+/* ===== 平板适配（700–1439px）：趋势图两列 ===== */
+@media (min-width: 700px) and (max-width: 1439px) {
+  .trend-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .trend-grid :global(.card + .card) {
+    margin-top: 0;
+  }
+}
+
+.note-text {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin: var(--space-3) var(--space-1) var(--space-1);
+  line-height: 1.6;
+}
