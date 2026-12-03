@@ -19,6 +19,7 @@ import { formatDate } from '@/utils/format'
 import { useBabies } from '@/stores/baby'
 import { toast } from '@/stores/toast'
 import ConfirmModal from '@/components/settings/ConfirmModal'
+import ReminderToggle from '@/components/settings/ReminderToggle'
 import type { Baby } from '@/types'
 import s from './DataManageCard.module.css'
 
@@ -233,20 +234,12 @@ export default function DataManageCard({ activeBaby }: { activeBaby: Baby | null
             : t('settings.neverBackup')}
         </p>
         <div className={`${s['reminder-block']} ${s['backup-remind']}`}>
-          <div className={s['reminder-row']}>
-            <div className={s['reminder-info']}>
-              <p className={s['reminder-title']}>{t('settings.backupRemindTitle')}</p>
-              <p className={s['reminder-sub']}>{t('settings.backupRemindSub')}</p>
-            </div>
-            <button
-              className={`${s.switch} ${backupRemindEnabled ? s.on : ''}`}
-              role="switch"
-              aria-checked={backupRemindEnabled}
-              onClick={toggleBackupRemind}
-            >
-              <span className={s['switch-knob']} />
-            </button>
-          </div>
+          <ReminderToggle
+            title={t('settings.backupRemindTitle')}
+            sub={t('settings.backupRemindSub')}
+            enabled={backupRemindEnabled}
+            onToggle={toggleBackupRemind}
+          />
         </div>
         <button className="btn btn-primary btn-block" onClick={handleExportJson}>
           {t('settings.exportJson')}
