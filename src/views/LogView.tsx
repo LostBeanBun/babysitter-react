@@ -7,8 +7,10 @@ import { useRecordsLive } from '@/hooks/useRecordsLive'
 import { useBabies } from '@/stores/baby'
 import PageHeader from '@/components/common/PageHeader'
 import TimelineList, { type TimelineEntry, type TimelineKind } from '@/components/timeline/TimelineList'
+import LogFilterBar, { type LogFilterKey } from '@/components/log/LogFilterBar'
 import BaseModal from '@/components/common/BaseModal'
 import RecordFormModal from '@/components/common/RecordFormModal'
+import { KIND_META, RECORD_KINDS } from '@/constants'
 import { formatTime, startOfDay } from '@/utils/format'
 import { useDeleteUndo } from '@/hooks/useDeleteUndo'
 import { useRecordModal } from '@/hooks/useRecordModal'
@@ -27,22 +29,6 @@ import type {
 import s from './LogView.module.css'
 
 type EntryKind = Exclude<TimelineKind, never>
-
-const filters = [
-  { key: 'all' as const, labelKey: 'log.filters.all' },
-  { key: 'feeding' as const, labelKey: 'log.filters.feeding' },
-  { key: 'diaper' as const, labelKey: 'log.filters.diaper' },
-  { key: 'pumping' as const, labelKey: 'log.filters.pumping' },
-  { key: 'sleep' as const, labelKey: 'log.filters.sleep' },
-  { key: 'growth' as const, labelKey: 'log.filters.growth' },
-  { key: 'solidFood' as const, labelKey: 'log.filters.solidFood' },
-  { key: 'medication' as const, labelKey: 'log.filters.medication' },
-  { key: 'vaccination' as const, labelKey: 'log.filters.vaccination' },
-  { key: 'temperature' as const, labelKey: 'log.filters.temperature' },
-  { key: 'milestone' as const, labelKey: 'log.filters.milestone' },
-]
-
-type FilterKey = (typeof filters)[number]['key']
 
 export default function LogView() {
   const { t } = useTranslation()
@@ -68,33 +54,13 @@ export default function LogView() {
   }, [t])
 
   // 类型筛选
-  const [filter, setFilter] = useState<FilterKey>('all')
+  const [filter, setFilter] = useState<LogFilterKey>('all')
 
   /** 按日期筛选：null=全部，否则为单日 0 点时间戳 */
   const [dateFilter, setDateFilter] = useState<number | null>(null)
-  /** 日期面板展开状态 */
-  const [dateOpen, setDateOpen] = useState(false)
-
-  const [todayStart] = useState(() => startOfDay(Date.now()))
-
-  /** 当前日期筛选的显示标签 */
-  const dateFilterLabel = useMemo(() => {
-    if (!dateFilter) return ''
-    if (dateFilter === todayStart) return t('log.dateToday')
-    const d = new Date(dateFilter)
-    return `${d.getMonth() + 1}/${d.getDate()}`
-  }, [dateFilter, todayStart, t])
-
   function matchDate(ts: number): boolean {
     if (!dateFilter) return true
     return startOfDay(ts) === dateFilter
-  }
-
-  const [customDate, setCustomDate] = useState('')
-
-  function clearDateFilter() {
-    setDateFilter(null)
-    setCustomDate('')
   }
 
   // —— 数据查询（按当前宝宝，单查询一次读齐 10 张表；首结果返回前为 undefined，展示骨架避免空态闪烁）——
@@ -306,14 +272,14 @@ export default function LogView() {
   const lastFilterParamRef = useRef('')
   useEffect(() => {
     const filterParam = new URLSearchParams(window.location.search).get('filter')
-    if (filterParam && filterParam !== lastFilterParamRef.current && filters.some((f) => f.key === filterParam)) {
+    if (filterParam && filterParam !== lastFilterParamRef.current && ['all', ...RECORD_KINDS].includes(filterParam as never)) {
       lastFilterParamRef.current = filterParam
-      setFilter(filterParam as FilterKey)
+      setFilter(filterParam as LogFilterKey)
       router.replace('/log')
     }
   }, [router])
 
-  const currentFilterLabel = t(filters.find((f) => f.key === filter)?.labelKey ?? 'log.filters.all')
+  const currentFilterLabel = filter === 'all' ? t('log.filters.all') : t(KIND_META[filter].labelKey)
 
   const emptyContent = (
     <div className={s['empty-inline']}>
@@ -326,71 +292,12 @@ export default function LogView() {
     <div className="page log-page">
       <PageHeader />
 
-      <div className={s['filter-toolbar']}>
-        {!dateOpen ? (
-          <>
-            <label className={s['filter-select-label']} htmlFor="filter-select">
-              {t('log.filterLabel')}
-            </label>
-            <select
-              id="filter-select"
-              value={filter}
-              className={`form-input ${s['filter-select']}`}
-              onChange={(e) => setFilter(e.target.value as FilterKey)}
-            >
-              {filters.map((f) => (
-                <option key={f.key} value={f.key}>
-                  {t(f.labelKey)}
-                </option>
-              ))}
-            </select>
-            {dateFilter !== null && <span className={s['date-selected-label']}>{dateFilterLabel}</span>}
-          </>
-        ) : (
-          <div className={s['date-wrap']}>
-            <div className={s['date-custom']}>
-              <input
-                value={customDate}
-                type="date"
-                className={`form-input ${s['date-input']}`}
-                aria-label={t('log.dateFilter')}
-                title={t('log.dateFilter')}
-                onChange={(e) => {
-                  setCustomDate(e.target.value)
-                  if (!e.target.value) return
-                  const ts = new Date(`${e.target.value}T00:00:00`).getTime()
-                  if (!isNaN(ts)) setDateFilter(ts)
-                }}
-              />
-              {dateFilter !== null && (
-                <button
-                  type="button"
-                  className={s['date-clear']}
-                  aria-label={t('log.dateClear')}
-                  title={t('log.dateClear')}
-                  onClick={clearDateFilter}
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-        <button
-          type="button"
-          className={[s['date-toggle'], dateOpen ? s.active : '', dateFilter !== null ? s.filtered : '']
-            .filter(Boolean)
-            .join(' ')}
-          title={t('log.dateFilter')}
-          aria-label={t('log.dateFilter')}
-          onClick={() => setDateOpen(!dateOpen)}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="19" height="19" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="18" rx="2" />
-            <path d="M16 2v4M8 2v4M3 10h18" />
-          </svg>
-        </button>
-      </div>
+      <LogFilterBar
+        filter={filter}
+        dateFilter={dateFilter}
+        onFilterChange={setFilter}
+        onDateFilterChange={setDateFilter}
+      />
 
       <div className="card">
         {logsLoading ? (
