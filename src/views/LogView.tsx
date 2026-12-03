@@ -8,10 +8,10 @@ import { useBabies } from '@/stores/baby'
 import PageHeader from '@/components/common/PageHeader'
 import TimelineList, { type TimelineEntry, type TimelineKind } from '@/components/timeline/TimelineList'
 import LogFilterBar, { type LogFilterKey } from '@/components/log/LogFilterBar'
-import BaseModal from '@/components/common/BaseModal'
+import RecordDeleteModal from '@/components/log/RecordDeleteModal'
 import RecordFormModal from '@/components/common/RecordFormModal'
 import { KIND_META, RECORD_KINDS } from '@/constants'
-import { formatTime, startOfDay } from '@/utils/format'
+import { startOfDay } from '@/utils/format'
 import { useDeleteUndo } from '@/hooks/useDeleteUndo'
 import { useRecordModal } from '@/hooks/useRecordModal'
 import type {
@@ -339,29 +339,11 @@ export default function LogView() {
         onStartRecord={onStartRecord}
       />
 
-      <BaseModal show={confirmDelete !== null} title={t('common.deleteRecord')} onClose={closeDelete}>
-        <p className={s['confirm-text']}>{t('log.deleteSimple')}</p>
-        {confirmDelete && (
-          <div className={s['confirm-record']}>
-            <span className={s['confirm-record-icon']} style={{ background: confirmDelete.color + '22' }}>
-              {confirmDelete.icon}
-            </span>
-            <div className={s['confirm-record-body']}>
-              <p className={s['confirm-record-title']}>{confirmDelete.title}</p>
-              <p className={s['confirm-record-detail']}>{confirmDelete.detail}</p>
-              <p className={s['confirm-record-time']}>{confirmDelete.timeLabel ?? formatTime(confirmDelete.time)}</p>
-            </div>
-          </div>
-        )}
-        <div className={s['confirm-actions']}>
-          <button className="btn btn-outline" onClick={closeDelete}>
-            {t('common.cancel')}
-          </button>
-          <button className="btn btn-danger-soft" onClick={confirmDeleteAction}>
-            {t('log.confirmDelete')}
-          </button>
-        </div>
-      </BaseModal>
+      <RecordDeleteModal
+        entry={confirmDelete}
+        onClose={closeDelete}
+        onConfirm={confirmDeleteAction}
+      />
     </div>
   )
 }
