@@ -8,6 +8,7 @@ import PageHeader from '@/components/common/PageHeader'
 import CountUp from '@/components/common/CountUp'
 import ChartCard from '@/components/charts/ChartCard'
 import GrowthCurveCharts from '@/components/charts/GrowthCurveCharts'
+import CompareCard from '@/components/stats/CompareCard'
 import { useBabies } from '@/stores/baby'
 import {
   buildDailySeries,
@@ -173,24 +174,6 @@ export default function StatsView() {
   const pumpOption = useMemo(() => pumpTrendOption(trendArgs), [trendArgs])
   const temperatureOption = useMemo(() => temperatureTrendOption(trendArgs), [trendArgs])
 
-  // 对比面板格式化
-  function formatMetricValue(key: string, value: number): string {
-    if (key === 'sleepMs') return formatDuration(value)
-    if (
-      key === 'totalMilkAmount' ||
-      key === 'breastMilkAmount' ||
-      key === 'formulaAmount' ||
-      key === 'pumpAmount'
-    ) {
-      return `${Math.round(value)} ml`
-    }
-    return t('common.times', { n: Math.round(value) })
-  }
-
-  function formatComparisonValue(c: ComparisonResult, value: number): string {
-    return formatMetricValue(c.key, value)
-  }
-
   /** 日均值：次数保留一位小数，避免低频指标被取整成 0（月报环比用） */
   function formatDailyMetricValue(key: string, value: number): string {
     if (key === 'sleepMs') return formatDuration(value)
@@ -203,11 +186,6 @@ export default function StatsView() {
       return formatAmount(value)
     }
     return t('common.times', { n: value.toFixed(1) })
-  }
-
-  /** 对比行文案：上一周期 → 当前周期（睡眠时长等长文本换行展示，title 挂完整文案） */
-  function compareChangeText(c: ComparisonResult): string {
-    return `${formatComparisonValue(c, c.previous)} → ${formatComparisonValue(c, c.current)}`
   }
 
   const rangeLabel = t(range.label)
@@ -718,33 +696,7 @@ export default function StatsView() {
       )}
 
       {/* 对比：与上一周期对比 */}
-      {activeView === 'compare' && (
-        <div className={`card ${s['overview-card']}`}>
-          <span className={s['overview-sub']}>{t('stats.compareSub', { range: rangeLabel })}</span>
-          <div className={s['compare-grid']}>
-            {comparisons.map((c) => (
-              <div key={c.key} className={s['compare-item']}>
-                <p className={s['compare-label']}>{t(c.label)}</p>
-                <p className={s['compare-value']}>
-                  <CountUp value={c.current} format={(n) => formatComparisonValue(c, n)} />
-                </p>
-                <div className={s['compare-change-row']}>
-                  <span
-                    className={`${s['compare-change']} ${
-                      c.change === null ? s.none : c.change >= 0 ? s.up : s.down
-                    }`}
-                  >
-                    {c.change === null ? '—' : formatPercentChange(c.change)}
-                  </span>
-                  <span className={s['compare-prev']} title={compareChangeText(c)}>
-                    {compareChangeText(c)}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {activeView === 'compare' && <CompareCard comparisons={comparisons} rangeLabel={rangeLabel} />}
 
       {/* 月报：自然月汇总 + 上月日均对比 + 照护洞察 + 成长速度 */}
       {activeView === 'monthly' && (
