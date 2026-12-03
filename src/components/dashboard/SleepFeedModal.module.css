@@ -1,0 +1,8 @@
+.form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.form-actions :global(.btn) {
+  flex: 1;
+}

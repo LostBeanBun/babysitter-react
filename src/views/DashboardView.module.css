@@ -46,15 +46,6 @@
   font-size: var(--fs-18);
 }
 
-.form-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.form-actions :global(.btn) {
-  flex: 1;
-}
-
 /* 小屏下统计卡单列展示：双列时图标占位过大、数值与说明文字被挤压换行 */
 @media (max-width: 520px) {
   .welcome {

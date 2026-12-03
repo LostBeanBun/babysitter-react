@@ -3,37 +3,26 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
-import { db } from '@/db'
 import { useBabies } from '@/stores/baby'
 import PageHeader from '@/components/common/PageHeader'
-import BaseModal from '@/components/common/BaseModal'
 import RecordFormModal from '@/components/common/RecordFormModal'
 import OnboardingModal from '@/components/dashboard/OnboardingModal'
 import TodayOverview from '@/components/dashboard/TodayOverview'
 import CarePlanCard from '@/components/dashboard/CarePlanCard'
+import SleepFeedModal from '@/components/dashboard/SleepFeedModal'
 import AnomalyCard from '@/components/dashboard/AnomalyCard'
-import { toDateTimeLocal, fromDateTimeLocal, formatDate } from '@/utils/format'
-import { FEED_TYPE_LABELS } from '@/constants'
-import { useActiveTimer } from '@/hooks/useActiveTimer'
-import { useFormErrors } from '@/hooks/useFormErrors'
-import { useFormSubmit } from '@/hooks/useFormSubmit'
+import { formatDate } from '@/utils/format'
 import { useRecordModal } from '@/hooks/useRecordModal'
 import { useNow } from '@/hooks/useNow'
 import { useRecordsLive } from '@/hooks/useRecordsLive'
 import { KIND_COLORS } from '@/services/timeline'
 import type { TimelineEntry } from '@/services/timeline'
-import type { FeedType, RecordKind, Vaccination } from '@/types'
+import type { RecordKind, Vaccination } from '@/types'
 import s from './DashboardView.module.css'
-
-const FEED_TYPE_CHOICES = Object.entries(FEED_TYPE_LABELS).map(([value, label]) => ({
-  value: value as FeedType,
-  label,
-}))
 
 export default function DashboardView() {
   const { t } = useTranslation()
   const { babies, activeBabyId } = useBabies()
-  const activeTimer = useActiveTimer()
 
   const hasBaby = babies.length > 0
 
@@ -48,69 +37,10 @@ export default function DashboardView() {
 
   // —— 奶睡一键（组合记录喂养 + 睡眠）——
   const [sleepFeedOpen, setSleepFeedOpen] = useState(false)
-  const [sfType, setSfType] = useState<FeedType>('breast')
-  const [sfAmount, setSfAmount] = useState('')
-  const [sfStart, setSfStart] = useState(() => toDateTimeLocal(Date.now()))
-  const [sfSleepEnd, setSfSleepEnd] = useState(() => toDateTimeLocal(Date.now() + 2 * 3600_000))
-  const [sfNotes, setSfNotes] = useState('')
-  const sfErr = useFormErrors()
 
   function openSleepFeed() {
-    sfErr.clearAll()
     setSleepFeedOpen(true)
   }
-
-  async function saveSleepFeed() {
-    sfErr.clearAll()
-    const start = fromDateTimeLocal(sfStart)
-    const end = fromDateTimeLocal(sfSleepEnd)
-    if (start == null || isNaN(start)) {
-      sfErr.set('start', t('dashboard.selectStart'))
-      return
-    }
-    if (end == null || isNaN(end) || end <= start) {
-      sfErr.set('sleepEnd', t('dashboard.sleepEndAfter'))
-      return
-    }
-    let amount: number | undefined
-    if (sfType === 'bottle_formula' || sfType === 'bottle_breastmilk') {
-      amount = sfAmount ? Number(sfAmount) : undefined
-      if (amount !== undefined && (isNaN(amount) || amount <= 0)) {
-        sfErr.set('amount', t('dashboard.invalidAmount'))
-        return
-      }
-    }
-    if (activeBabyId == null) return
-    const ts = Date.now()
-    await db.feedings.add({
-      babyId: activeBabyId,
-      type: sfType,
-      side: sfType === 'breast' ? 'both' : undefined,
-      startTime: start,
-      amount,
-      createdAt: ts,
-      updatedAt: ts,
-    })
-    await db.sleeps.add({
-      babyId: activeBabyId,
-      type: 'nap',
-      startTime: start,
-      endTime: end,
-      duration: end - start,
-      notes: sfNotes || undefined,
-      createdAt: ts,
-      updatedAt: ts,
-    })
-    activeTimer.reset()
-    setSleepFeedOpen(false)
-    setSfType('breast')
-    setSfAmount('')
-    setSfStart(toDateTimeLocal(Date.now()))
-    setSfSleepEnd(toDateTimeLocal(Date.now() + 2 * 3600_000))
-    setSfNotes('')
-  }
-
-  const { formRef, onSubmit: onSleepFeedSubmit } = useFormSubmit(saveSleepFeed)
 
   // 记录弹窗（与 Vue 端一致：useRecordModal 统一管理新增/编辑/删除）
   const {
@@ -232,103 +162,7 @@ export default function DashboardView() {
       )}
 
       {/* 奶睡组合弹窗 */}
-      <BaseModal
-        show={sleepFeedOpen}
-        title={t('dashboard.sleepFeedTitle')}
-        onClose={() => {
-          activeTimer.reset()
-          setSleepFeedOpen(false)
-        }}
-      >
-        <form ref={formRef} onSubmit={onSleepFeedSubmit}>
-        <div className="form-field">
-          <label className="form-label">{t('feed.typeLabel')}</label>
-          <select value={sfType} className="form-input" onChange={(e) => setSfType(e.target.value as FeedType)}>
-            {FEED_TYPE_CHOICES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {t(c.label)}
-              </option>
-            ))}
-          </select>
-        </div>
-        {(sfType === 'bottle_formula' || sfType === 'bottle_breastmilk') && (
-          <div className={`form-field${sfErr.has('amount') ? ' has-error' : ''}`}>
-            <label className="form-label">{t('dashboard.sleepFeedAmount')}</label>
-            <input
-              value={sfAmount}
-              type="number"
-              min={0}
-              step={5}
-              placeholder={t('dashboard.sleepFeedAmountPh')}
-              className="form-input"
-              inputMode="numeric"
-              onChange={(e) => {
-                setSfAmount(e.target.value)
-                sfErr.clear('amount')
-              }}
-            />
-            {sfErr.get('amount') && <p className="field-error">{sfErr.get('amount')}</p>}
-          </div>
-        )}
-        <div className={`form-field${sfErr.has('start') ? ' has-error' : ''}`}>
-          <label className="form-label">{t('feed.startLabel')}</label>
-          <input
-            value={sfStart}
-            type="datetime-local"
-            step="1"
-            placeholder={t('common.selectDateTime')}
-            className="form-input"
-            onChange={(e) => {
-              setSfStart(e.target.value)
-              sfErr.clear('start')
-            }}
-          />
-          {sfErr.get('start') && <p className="field-error">{sfErr.get('start')}</p>}
-        </div>
-        <div className={`form-field${sfErr.has('sleepEnd') ? ' has-error' : ''}`}>
-          <label className="form-label">{t('sleep.endLabel')}</label>
-          <input
-            value={sfSleepEnd}
-            type="datetime-local"
-            step="1"
-            placeholder={t('common.selectDateTime')}
-            className="form-input"
-            onChange={(e) => {
-              setSfSleepEnd(e.target.value)
-              sfErr.clear('sleepEnd')
-            }}
-          />
-          {sfErr.get('sleepEnd') && <p className="field-error">{sfErr.get('sleepEnd')}</p>}
-        </div>
-        <div className="form-field">
-          <label className="form-label">
-            {t('sleep.notesLabel')}（{t('common.optional')}）
-          </label>
-          <input
-            value={sfNotes}
-            type="text"
-            placeholder={t('dashboard.sleepFeedNotesPh')}
-            className="form-input"
-            onChange={(e) => setSfNotes(e.target.value)}
-          />
-        </div>
-        <div className={s['form-actions']}>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => {
-              activeTimer.reset()
-              setSleepFeedOpen(false)
-            }}
-          >
-            {t('common.cancel')}
-          </button>
-          <button type="submit" className="btn btn-primary">
-            {t('dashboard.oneTapRecord')}
-          </button>
-        </div>
-        </form>
-      </BaseModal>
+      <SleepFeedModal show={sleepFeedOpen} onClose={() => setSleepFeedOpen(false)} />
 
       {/* 首次引导添加宝宝弹窗 */}
       <OnboardingModal show={onboardingOpen} onClose={() => setOnboardingOpen(false)} />
