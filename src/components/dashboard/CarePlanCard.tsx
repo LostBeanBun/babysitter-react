@@ -20,6 +20,7 @@ import {
 import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 import { loadReminders } from '@/utils/reminderScheduler'
 import HandoffModal from '@/components/dashboard/HandoffModal'
+import CareRow from '@/components/dashboard/CareRow'
 import type { RecordKind } from '@/types'
 import s from './CarePlanCard.module.css'
 
@@ -303,82 +304,38 @@ export default function CarePlanCard({ now, onAdd }: CarePlanCardProps) {
       </div>
 
       <div className={s['care-list']}>
-        <button type="button" className={s['care-row']} onClick={() => onAdd('feeding')}>
-          <span className={s['care-lead']}>
-            <span className={`${s['care-icon']} ${s['care-icon--feed']}`} aria-hidden="true">
-              🍼
-            </span>
-            <span className={s['care-label']}>{t('care.feeding')}</span>
-          </span>
-          <span className={s['care-body']}>
-            <span
-              className={`${s['care-value']} ${
-                plan.feeding.activeSince != null
-                  ? s['care-value--live']
-                  : plan.feeding.overdue
-                    ? s['care-value--attention']
-                    : ''
-              }`}
-            >
-              {feedValue}
-            </span>
-            <span className={s['care-hint']}>{feedHint}</span>
-            <span className={s['care-meta']}>{feedMeta}</span>
-          </span>
-          <span className={s['care-chevron']} aria-hidden="true">
-            ›
-          </span>
-        </button>
-
-        <button type="button" className={s['care-row']} onClick={() => onAdd('sleep')}>
-          <span className={s['care-lead']}>
-            <span className={`${s['care-icon']} ${s['care-icon--sleep']}`} aria-hidden="true">
-              😴
-            </span>
-            <span className={s['care-label']}>{t('care.sleep')}</span>
-          </span>
-          <span className={s['care-body']}>
-            <span
-              className={`${s['care-value']} ${
-                plan.sleep.activeSince != null
-                  ? s['care-value--live']
-                  : plan.sleep.overAwake
-                    ? s['care-value--attention']
-                    : ''
-              }`}
-            >
-              {sleepValue}
-            </span>
-            <span className={s['care-hint']}>{sleepHint}</span>
-            {sleepMeta && <span className={s['care-meta']}>{sleepMeta}</span>}
-          </span>
-          <span className={s['care-chevron']} aria-hidden="true">
-            ›
-          </span>
-        </button>
-
-        <button type="button" className={s['care-row']} onClick={() => onAdd('diaper')}>
-          <span className={s['care-lead']}>
-            <span className={`${s['care-icon']} ${s['care-icon--diaper']}`} aria-hidden="true">
-              🧷
-            </span>
-            <span className={s['care-label']}>{t('care.diaper')}</span>
-          </span>
-          <span className={s['care-body']}>
-            <span
-              className={`${s['care-value']} ${
-                plan.diaper.overdue && plan.diaper.lastAt != null ? s['care-value--attention'] : ''
-              }`}
-            >
-              {diaperValue}
-            </span>
-            <span className={s['care-hint']}>{diaperHint}</span>
-            {diaperMeta && <span className={s['care-meta']}>{diaperMeta}</span>}
-          </span>
-          <span className={s['care-chevron']} aria-hidden="true">
-            ›
-          </span>
-        </button>
+        <CareRow
+          icon="🍼"
+          tone="feed"
+          label={t('care.feeding')}
+          value={feedValue}
+          hint={feedHint}
+          meta={feedMeta}
+          live={plan.feeding.activeSince != null}
+          attention={plan.feeding.overdue && plan.feeding.activeSince == null}
+          onSelect={() => onAdd('feeding')}
+        />
+        <CareRow
+          icon="😴"
+          tone="sleep"
+          label={t('care.sleep')}
+          value={sleepValue}
+          hint={sleepHint}
+          meta={sleepMeta || undefined}
+          live={plan.sleep.activeSince != null}
+          attention={plan.sleep.overAwake && plan.sleep.activeSince == null}
+          onSelect={() => onAdd('sleep')}
+        />
+        <CareRow
+          icon="🧷"
+          tone="diaper"
+          label={t('care.diaper')}
+          value={diaperValue}
+          hint={diaperHint}
+          meta={diaperMeta || undefined}
+          attention={plan.diaper.overdue && plan.diaper.lastAt != null}
+          onSelect={() => onAdd('diaper')}
+        />
       </div>
 
       {!hasCareRecords && <p className={s['care-empty']}>{t('care.empty')}</p>}
