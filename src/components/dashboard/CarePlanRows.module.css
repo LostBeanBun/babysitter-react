@@ -1,0 +1,4 @@
+.care-list {
+  display: flex;
+  flex-direction: column;
+}

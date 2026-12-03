@@ -59,11 +59,6 @@
   transform: scale(var(--tap-scale));
 }
 
-.care-list {
-  display: flex;
-  flex-direction: column;
-}
-
 .care-empty {
   margin: 8px 0 0;
   padding-top: 8px;
