@@ -153,8 +153,10 @@ export function buildCareInsights(
   start: number,
   end: number,
   now: number,
+  /** 已计算过的同区间聚合（月报与洞察共用，避免重复分桶） */
+  precomputed?: RangeAggregate,
 ): CareInsights {
-  const agg = aggregateRange(ds, start, end, now)
+  const agg = precomputed ?? aggregateRange(ds, start, end, now)
   const days = Math.max(1, agg.dayCount)
   const inRange = (t: number) => t >= start && t < end
 

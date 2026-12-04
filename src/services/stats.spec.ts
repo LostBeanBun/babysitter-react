@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { buildDailySeries, aggregateRange, compareRanges, RANGE_PRESETS } from '@/services/stats'
+import {
+  buildDailySeries,
+  aggregateRange,
+  compareRanges,
+  earliestRecordStart,
+  RANGE_PRESETS,
+} from '@/services/stats'
 import type { RecordDatasets } from '@/services/stats'
 import type { Feeding, Sleep, DiaperChange, Pumping } from '@/types'
 import { startOfDay } from '@/utils/format'
@@ -214,5 +220,34 @@ describe('RANGE_PRESETS', () => {
     expect(e).toBeGreaterThan(s)
     // 不应再返回 MAX_SAFE_INTEGER（startOfDay 会得到 NaN，日序列变空）
     expect(e).toBeLessThan(Number.MAX_SAFE_INTEGER)
+  })
+})
+
+describe('earliestRecordStart', () => {
+  it('取所有记录与额外时间戳中的最早一天', () => {
+    const base = new Date(2026, 0, 10, 15, 0, 0).getTime()
+    const ds: RecordDatasets = {
+      feedings: [feed({ startTime: base })],
+      diapers: [{ babyId: 1, type: 'wet', time: base - DAY, createdAt: 0, updatedAt: 0 }],
+      pumpings: [],
+      sleeps: [{ babyId: 1, startTime: base + DAY, createdAt: 0, updatedAt: 0 } as Sleep],
+    }
+    expect(earliestRecordStart(ds)).toBe(startOfDay(base - DAY))
+    expect(earliestRecordStart(ds, [base - 3 * DAY])).toBe(startOfDay(base - 3 * DAY))
+  })
+
+  it('忽略非法时间戳，空数据集返回 null', () => {
+    const ds: RecordDatasets = { feedings: [], diapers: [], pumpings: [], sleeps: [] }
+    expect(earliestRecordStart(ds)).toBeNull()
+    expect(earliestRecordStart(ds, [0, -1, Number.NaN])).toBeNull()
+  })
+
+  it('十万条记录下仍能正确取最小值（不展开大数组）', () => {
+    const base = new Date(2026, 0, 1).getTime()
+    const feedings = Array.from({ length: 100_000 }, (_, i) =>
+      feed({ startTime: base + i * 60_000 }),
+    )
+    const ds: RecordDatasets = { feedings, diapers: [], pumpings: [], sleeps: [] }
+    expect(earliestRecordStart(ds)).toBe(startOfDay(base))
   })
 })

@@ -211,18 +211,26 @@ export function buildDailySeries(
 
 /** 「全部」时间范围的起点：数据集内全部记录的最早时间戳所在日（无记录返回 null） */
 export function earliestRecordStart(ds: RecordDatasets, extraStamps: number[] = []): number | null {
-  const stamps = [
-    ...ds.feedings.map((f) => f.startTime),
-    ...ds.diapers.map((d) => d.time),
-    ...ds.pumpings.map((p) => p.startTime),
-    ...ds.sleeps.map((s) => s.startTime),
-    ...(ds.solidFoods ?? []).map((sf) => sf.time),
-    ...(ds.medications ?? []).map((m) => m.time),
-    ...(ds.temperatures ?? []).map((t) => t.time),
-    ...extraStamps,
-  ].filter((ts) => Number.isFinite(ts) && ts > 0)
-  if (stamps.length === 0) return null
-  return startOfDay(Math.min(...stamps))
+  // 单次遍历取最小值：避免把所有记录摊平成临时数组，
+  // 也避免 Math.min(...百万项) 触发参数上限（RangeError）与长时间 GC。
+  let min = Infinity
+  const scan = <T>(list: T[], timeOf: (item: T) => number) => {
+    for (const item of list) {
+      const ts = timeOf(item)
+      if (Number.isFinite(ts) && ts > 0 && ts < min) min = ts
+    }
+  }
+  scan(ds.feedings, (f) => f.startTime)
+  scan(ds.diapers, (d) => d.time)
+  scan(ds.pumpings, (p) => p.startTime)
+  scan(ds.sleeps, (s) => s.startTime)
+  scan(ds.solidFoods ?? [], (sf) => sf.time)
+  scan(ds.medications ?? [], (m) => m.time)
+  scan(ds.temperatures ?? [], (t) => t.time)
+  for (const ts of extraStamps) {
+    if (Number.isFinite(ts) && ts > 0 && ts < min) min = ts
+  }
+  return min === Infinity ? null : startOfDay(min)
 }
 
 /** 将每日序列汇总为区间聚合（可复用已有 days，避免二次分桶） */

@@ -35,9 +35,10 @@ export default function MonthlyCard({
     () => buildMonthlyReport(datasets, growths, month, now),
     [datasets, growths, month, now],
   )
+  const monthlyCurrent = monthly.current
   const careInsights = useMemo(
-    () => buildCareInsights(datasets, month.start, month.end, now),
-    [datasets, month, now],
+    () => buildCareInsights(datasets, month.start, month.end, now, monthlyCurrent),
+    [datasets, month, now, monthlyCurrent],
   )
   const growthVelocity = useMemo(() => buildGrowthVelocity(growths, activeBaby ?? undefined), [growths, activeBaby])
 

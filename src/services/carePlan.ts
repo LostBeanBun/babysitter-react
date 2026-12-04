@@ -3,6 +3,7 @@ import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 import { ageInMonths, bucketIndexByMonths } from '@/utils/age'
 import { recommendedIntervalMs } from '@/utils/feedingGuide'
 import { startOfDay } from '@/utils/format'
+import { maxBy } from '@/utils/array'
 
 /** 各月龄段参考清醒窗口（小时）：0-1 / 1-3 / 3-6 / 6-9 / 9-12 / 12+ */
 const WAKE_WINDOW_HOURS: [number, number][] = [
@@ -81,20 +82,18 @@ export function wakeWindowMs(baby: Baby | undefined, now: number): { minMs: numb
 export function buildCarePlan(input: CarePlanInput): CarePlan {
   const { baby, now, feedings, diapers, sleeps, medications, vaccinations } = input
 
-  const sortedFeedings = [...feedings].sort(
-    (a, b) => (b.endTime ?? b.startTime) - (a.endTime ?? a.startTime),
-  )
-  const lastFeeding = sortedFeedings[0] ?? null
+  const lastFeeding = maxBy(feedings, (f) => f.endTime ?? f.startTime) ?? null
   const lastAt = lastFeeding ? (lastFeeding.endTime ?? lastFeeding.startTime) : null
   const intervalMs = recommendedIntervalMs(baby, now)
   const activeFeedingSince = input.activeFeedingStart ?? null
   const nextAt = lastAt != null && activeFeedingSince == null ? lastAt + intervalMs : null
   const overdue = nextAt != null && nextAt <= now
 
-  const sortedSleeps = [...sleeps]
-    .filter((s) => s.endTime != null)
-    .sort((a, b) => (b.endTime ?? b.startTime) - (a.endTime ?? a.startTime))
-  const lastSleep = sortedSleeps[0] ?? null
+  const lastSleep =
+    maxBy(
+      sleeps.filter((s) => s.endTime != null),
+      (s) => s.endTime ?? s.startTime,
+    ) ?? null
   const lastEndAt = lastSleep?.endTime ?? null
   const activeSleepSince = input.activeSleepStart ?? null
   const awakeMs =
@@ -102,7 +101,7 @@ export function buildCarePlan(input: CarePlanInput): CarePlan {
   const wakeWindow = wakeWindowMs(baby, now)
   const overAwake = awakeMs != null && awakeMs > wakeWindow.maxMs
 
-  const lastDiaper = [...diapers].sort((a, b) => b.time - a.time)[0] ?? null
+  const lastDiaper = maxBy(diapers, (d) => d.time) ?? null
   const diaperIntervalMs =
     input.diaperIntervalMs != null && input.diaperIntervalMs > 0
       ? input.diaperIntervalMs
@@ -114,11 +113,9 @@ export function buildCarePlan(input: CarePlanInput): CarePlan {
   const upcomingVaccines = vaccinations
     .filter((v) => v.status === 'planned' && v.date >= vaccineCutoff)
     .sort((a, b) => a.date - b.date)
-  const lastMedication =
-    [...medications]
-      .filter((m) => m.time >= todayStart && m.time <= now)
-      .sort((a, b) => b.time - a.time)[0] ?? null
-  const medicationCount = medications.filter((m) => m.time >= todayStart && m.time <= now).length
+  const todayMedications = medications.filter((m) => m.time >= todayStart && m.time <= now)
+  const lastMedication = maxBy(todayMedications, (m) => m.time) ?? null
+  const medicationCount = todayMedications.length
 
   return {
     feeding: {

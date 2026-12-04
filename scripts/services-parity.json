@@ -4,6 +4,7 @@
     "src/constants/index.ts",
     "src/db/index.ts",
     "src/db/tables.ts",
+    "src/i18n/service.spec.ts",
     "src/i18n/service.ts",
     "src/services/anomalies.spec.ts",
     "src/services/anomalies.ts",
@@ -44,6 +45,8 @@
     "src/services/timeline.ts",
     "src/services/todayStats.spec.ts",
     "src/services/todayStats.ts",
+    "src/utils/array.spec.ts",
+    "src/utils/array.ts",
     "src/utils/format.spec.ts",
     "src/utils/format.ts"
   ],

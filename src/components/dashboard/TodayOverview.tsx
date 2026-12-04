@@ -9,6 +9,7 @@ import { useDismissedReminders } from '@/hooks/useDismissedReminders'
 import { useActiveTimer } from '@/hooks/useActiveTimer'
 import ReminderBanner from '@/components/common/ReminderBanner'
 import { startOfDay, formatDuration } from '@/utils/format'
+import { maxBy } from '@/utils/array'
 import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 import { upcomingVaccinations, vaccineDaysLeft } from '@/services/reminders'
 import { recommendedIntervalMs, recommendedIntervalLabel } from '@/utils/feedingGuide'
@@ -93,7 +94,7 @@ export default function TodayOverview({ now, onEdit, onAdd }: TodayOverviewProps
   }
 
   // —— 喂奶提醒 ——
-  const lastFeeding = useMemo(() => [...feedings].sort((a, b) => b.startTime - a.startTime)[0], [feedings])
+  const lastFeeding = useMemo(() => maxBy(feedings, (f) => f.startTime), [feedings])
   const sinceMs = lastFeeding ? now - (lastFeeding.endTime ?? lastFeeding.startTime) : null
   const recommendedMs = useMemo(() => recommendedIntervalMs(activeBaby), [activeBaby])
   const overdue = sinceMs != null && sinceMs > recommendedMs
@@ -120,7 +121,7 @@ export default function TodayOverview({ now, onEdit, onAdd }: TodayOverviewProps
   // —— 睡眠提醒条 ——（仅当睡眠提醒开启：就寝时间前 1 小时窗口内 / 距上次睡眠超过设定间隔；正在进行睡眠时不显示）
   const sleepReminders = loadReminders(activeBabyId).sleep
   const lastSleepStart = useMemo(
-    () => [...sleeps].sort((a, b) => b.startTime - a.startTime)[0]?.startTime ?? null,
+    () => maxBy(sleeps, (s) => s.startTime)?.startTime ?? null,
     [sleeps],
   )
   const sleepSinceMs = lastSleepStart == null ? null : now - lastSleepStart
@@ -150,7 +151,7 @@ export default function TodayOverview({ now, onEdit, onAdd }: TodayOverviewProps
   // —— 尿布提醒条 ——（阈值与今日照护共用：距上次换尿布超过提醒设置间隔，默认 3 小时，常显）
   const diaperReminders = loadReminders(activeBabyId).diaper
   const lastDiaperTime = useMemo(
-    () => [...diapers].sort((a, b) => b.time - a.time)[0]?.time ?? null,
+    () => maxBy(diapers, (d) => d.time)?.time ?? null,
     [diapers],
   )
   const diaperSinceMs = lastDiaperTime == null ? null : now - lastDiaperTime

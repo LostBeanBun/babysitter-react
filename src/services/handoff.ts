@@ -12,6 +12,7 @@ import { MS_PER_DAY } from '@/constants'
 import { buildCarePlan } from '@/services/carePlan'
 import { upcomingVaccinations, vaccineDaysLeft } from '@/services/reminders'
 import { formatClock, formatDate, formatDuration, startOfDay } from '@/utils/format'
+import { maxBy } from '@/utils/array'
 
 export type Translate = (key: string, params?: Record<string, unknown>) => string
 
@@ -63,13 +64,11 @@ export function buildHandoffSummary(input: HandoffInput): HandoffSummary {
   const inWindow = (ts: number) => ts >= windowStart && ts <= windowEnd
 
   const windowFeedings = feedings.filter((f) => inWindow(f.startTime))
-  const lastFeeding =
-    [...feedings].sort((a, b) => (b.endTime ?? b.startTime) - (a.endTime ?? a.startTime))[0] ??
-    null
+  const lastFeeding = maxBy(feedings, (f) => f.endTime ?? f.startTime) ?? null
   const feedAmount = windowFeedings.reduce((sum, f) => sum + (f.amount ?? 0), 0)
 
   const windowDiapers = diapers.filter((d) => inWindow(d.time))
-  const lastDiaper = [...diapers].sort((a, b) => b.time - a.time)[0] ?? null
+  const lastDiaper = maxBy(diapers, (d) => d.time) ?? null
   const wetCount = windowDiapers.filter((d) => d.type === 'wet' || d.type === 'both').length
   const dirtyCount = windowDiapers.filter((d) => d.type === 'dirty' || d.type === 'both').length
 
@@ -80,9 +79,10 @@ export function buildHandoffSummary(input: HandoffInput): HandoffSummary {
     return sum + Math.max(0, end - start)
   }, 0)
   const lastSleep =
-    [...sleeps]
-      .filter((s) => s.endTime != null)
-      .sort((a, b) => (b.endTime ?? b.startTime) - (a.endTime ?? a.startTime))[0] ?? null
+    maxBy(
+      sleeps.filter((s) => s.endTime != null),
+      (s) => s.endTime ?? s.startTime,
+    ) ?? null
   const activeSleepStart = input.activeSleepStart ?? null
   if (activeSleepStart != null) {
     sleepMs += Math.max(0, windowEnd - Math.max(activeSleepStart, todayStart))
@@ -92,12 +92,10 @@ export function buildHandoffSummary(input: HandoffInput): HandoffSummary {
   const pumpAmount = windowPumpings.reduce((sum, p) => sum + (p.amount ?? 0), 0)
 
   const windowMedications = medications.filter((m) => inWindow(m.time))
-  const lastMedication =
-    [...medications].sort((a, b) => b.time - a.time).find((m) => inWindow(m.time)) ?? null
+  const lastMedication = maxBy(windowMedications, (m) => m.time) ?? null
 
   const windowTemperatures = temperatures.filter((t) => inWindow(t.time))
-  const lastTemperature =
-    [...windowTemperatures].sort((a, b) => b.time - a.time)[0] ?? null
+  const lastTemperature = maxBy(windowTemperatures, (t) => t.time) ?? null
 
   const plan = buildCarePlan({
     baby,
