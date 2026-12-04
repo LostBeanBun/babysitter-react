@@ -4,7 +4,8 @@
  * 只做描述性统计（多了/少了/基本持平），不做健康判断；
  * 变化幅度低于阈值时归为「基本持平」，避免把正常波动说成异常。
  */
-import { aggregateRange, type RecordDatasets, type RangeAggregate } from './stats'
+import { buildDailySeries, sumDays, type DayAggregate, type RecordDatasets, type RangeAggregate } from './stats'
+import { startOfDay } from '@/utils/format'
 
 /** 各指标视为「变化」的最小幅度（相对上一周期） */
 const THRESHOLDS = {
@@ -59,8 +60,18 @@ export function buildRangeInsight(
   now: number,
 ): RangeInsight {
   const span = Math.max(1, end - start)
-  const current = aggregateRange(ds, start, end, now)
-  const previous = aggregateRange(ds, start - span, start, now)
+  // 一次分桶覆盖「上一周期 + 当前周期」，再按自然日边界切分求和：
+  // 两次 aggregateRange 会把同一批记录扫两遍，长区间下这是主要开销。
+  const allDays = buildDailySeries(ds, start - span, end, now)
+  const boundary = startOfDay(start)
+  const currentDays: DayAggregate[] = []
+  const previousDays: DayAggregate[] = []
+  for (const d of allDays) {
+    if (d.dayStart >= boundary) currentDays.push(d)
+    else previousDays.push(d)
+  }
+  const current = sumDays(currentDays)
+  const previous = sumDays(previousDays)
   const days = Math.max(1, current.dayCount)
   const prevDays = Math.max(1, previous.dayCount)
 

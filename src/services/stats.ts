@@ -1,7 +1,7 @@
 import type { Feeding, DiaperChange, Pumping, Sleep, SolidFood, Medication, Temperature } from '@/types'
 import { startOfDay, startOfMonth, endOfMonth, formatDate } from '@/utils/format'
 import { overlapMs, endOf } from '@/utils/interval'
-import { MS_PER_DAY } from '@/constants'
+import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 
 /** 统计用的记录数据集 */
 export interface RecordDatasets {
@@ -112,16 +112,49 @@ export function emptyDay(dayStart: number): DayAggregate {
   }
 }
 
-/** 按日遍历记录并归桶（dayMap 命中才处理） */
+/**
+ * 按日遍历记录并归桶（dayMap 命中才处理）。
+ *
+ * 先用原始时间戳做区间预筛：区间两端都是本地零点，因此
+ * `time < startDay || time >= endDay` 与「startOfDay(time) 不在 dayMap」完全等价，
+ * 但可以跳过区间外的记录，省掉每条一次 Date 分配 + 取整。
+ * 近 7 天这类窄区间只处理约 1/50 的记录（此前每条记录都会算一次 startOfDay）。
+ */
 function forEachDay<T>(
   list: T[],
   dayMap: Map<number, DayAggregate>,
+  startDay: number,
+  endDay: number,
   getTime: (item: T) => number,
   reduce: (day: DayAggregate, item: T) => void,
 ): void {
+  // 记录通常按时间升序（Dexie 复合索引顺序）：同一自然日内复用上一次的日边界，
+  // 只有跨天时才重新算 startOfDay，避免每条记录都分配一个 Date。
+  // 命中条件 `time ∈ [当日零点, 次日零点)` 本身就能保证桶正确，与记录是否有序无关；
+  // 非升序数据走逐条计算的慢路径，避免缓存反复失效反而更慢。
+  const ascending = list.length < 2 || getTime(list[0]) <= getTime(list[list.length - 1])
+  if (!ascending) {
+    for (const item of list) {
+      const time = getTime(item)
+      if (time < startDay || time >= endDay) continue
+      const d = dayMap.get(startOfDay(time))
+      if (d) reduce(d, item)
+    }
+    return
+  }
+  let cachedStart = Number.NaN
+  let cachedEnd = Number.NaN
+  let cachedDay: DayAggregate | undefined
   for (const item of list) {
-    const d = dayMap.get(startOfDay(getTime(item)))
-    if (d) reduce(d, item)
+    const time = getTime(item)
+    if (time < startDay || time >= endDay) continue
+    if (!(time >= cachedStart && time < cachedEnd)) {
+      cachedStart = startOfDay(time)
+      // +25h 必定落在次日（本地日长 23~25 小时），据此得到准确的次日零点
+      cachedEnd = startOfDay(cachedStart + 25 * MS_PER_HOUR)
+      cachedDay = dayMap.get(cachedStart)
+    }
+    if (cachedDay) reduce(cachedDay, item)
   }
 }
 
@@ -159,7 +192,7 @@ export function buildDailySeries(
     }
   }
 
-  forEachDay(ds.feedings, dayMap, (f) => f.startTime, (d, f) => {
+  forEachDay(ds.feedings, dayMap, startDay, endDay, (f) => f.startTime, (d, f) => {
     d.feedCount++
     if (f.type === 'breast') {
       d.breastCount++
@@ -177,28 +210,28 @@ export function buildDailySeries(
     }
   })
 
-  forEachDay(ds.pumpings, dayMap, (p) => p.startTime, (d, p) => {
+  forEachDay(ds.pumpings, dayMap, startDay, endDay, (p) => p.startTime, (d, p) => {
     d.pumpCount++
     d.pumpAmount += p.amount ?? 0
     d.pumpMs += p.duration ?? 0
   })
 
-  forEachDay(ds.diapers, dayMap, (dp) => dp.time, (d, dp) => {
+  forEachDay(ds.diapers, dayMap, startDay, endDay, (dp) => dp.time, (d, dp) => {
     d.diaperCount++
     if (dp.type === 'wet' || dp.type === 'both') d.wetCount++
     if (dp.type === 'dirty' || dp.type === 'both') d.dirtyCount++
   })
 
-  forEachDay(ds.solidFoods ?? [], dayMap, (sf) => sf.time, (d) => {
+  forEachDay(ds.solidFoods ?? [], dayMap, startDay, endDay, (sf) => sf.time, (d) => {
     d.solidFoodCount++
   })
 
-  forEachDay(ds.medications ?? [], dayMap, (m) => m.time, (d) => {
+  forEachDay(ds.medications ?? [], dayMap, startDay, endDay, (m) => m.time, (d) => {
     d.medicationCount++
   })
 
   // 体温：每天聚合次数与均值
-  forEachDay(ds.temperatures ?? [], dayMap, (tmp) => tmp.time, (d, tmp) => {
+  forEachDay(ds.temperatures ?? [], dayMap, startDay, endDay, (tmp) => tmp.time, (d, tmp) => {
     d.temperatureCount++
     d.temperatureAvg += tmp.value
   })

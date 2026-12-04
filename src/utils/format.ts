@@ -27,7 +27,8 @@ export function formatDate(ts: number): string {
 /** 当天 0 点时间戳 */
 export function startOfDay(ts: number): number {
   const d = new Date(ts)
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
 }
 
 /** 当月 1 日 0 点时间戳 */

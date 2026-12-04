@@ -251,3 +251,54 @@ describe('earliestRecordStart', () => {
     expect(earliestRecordStart(ds)).toBe(startOfDay(base))
   })
 })
+
+describe('buildDailySeries 区间预筛', () => {
+  it('区间外记录不参与分桶，边界按 [start, end) 处理', () => {
+    const base = new Date(2026, 0, 10).getTime()
+    const ds: RecordDatasets = {
+      feedings: [
+        feed({ startTime: base - DAY * 50 }),
+        feed({ startTime: base }),
+        feed({ startTime: base + DAY }),
+        feed({ startTime: base + DAY * 3 }),
+      ],
+      diapers: [],
+      pumpings: [],
+      sleeps: [],
+    }
+    const days = buildDailySeries(ds, base, base + DAY * 3, base + DAY * 3)
+    expect(days).toHaveLength(3)
+    expect(days.map((d) => d.feedCount)).toEqual([1, 1, 0])
+  })
+
+  it('起点不在零点时仍按自然日归桶（与旧实现一致）', () => {
+    const base = new Date(2026, 0, 10).getTime()
+    const noon = base + 12 * 3600_000
+    const ds: RecordDatasets = {
+      feedings: [feed({ startTime: base + 3600_000 })],
+      diapers: [],
+      pumpings: [],
+      sleeps: [],
+    }
+    const days = buildDailySeries(ds, noon, noon + DAY, noon + DAY)
+    expect(days).toHaveLength(1)
+    expect(days[0].feedCount).toBe(1)
+  })
+})
+
+describe('buildDailySeries 日缓存', () => {
+  it('升序 / 倒序 / 乱序输入的分桶结果一致', () => {
+    const base = new Date(2026, 0, 10).getTime()
+    const feedings = Array.from({ length: 240 }, (_, i) =>
+      feed({ startTime: base + i * 30 * 60_000, amount: 100 + (i % 7) }),
+    )
+    const range: [number, number] = [base, base + 5 * DAY]
+    const run = (list: typeof feedings) =>
+      buildDailySeries({ feedings: list, diapers: [], pumpings: [], sleeps: [] }, range[0], range[1], range[1])
+    const ascending = run(feedings)
+    expect(ascending.reduce((s, d) => s + d.feedCount, 0)).toBe(240)
+    expect(run([...feedings].reverse())).toEqual(ascending)
+    const rotated = [...feedings.slice(80), ...feedings.slice(0, 80)]
+    expect(run(rotated)).toEqual(ascending)
+  })
+})

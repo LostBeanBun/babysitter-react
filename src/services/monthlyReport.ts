@@ -10,6 +10,9 @@
 import type { Baby, GrowthRecord } from '@/types'
 import {
   aggregateRange,
+  buildDailySeries,
+  sumDays,
+  type DayAggregate,
   type RangeAggregate,
   type RecordDatasets,
 } from './stats'
@@ -73,9 +76,17 @@ export function buildMonthlyReport(
   range: MonthRange,
   now: number,
 ): MonthlyReport {
-  const current = aggregateRange(ds, range.start, range.end, now)
   const previousRange = monthRange(range.start, -1)
-  const previous = aggregateRange(ds, previousRange.start, previousRange.end, now)
+  // 一次分桶覆盖两个月，再按自然月边界切分求和：避免把同一批记录扫两遍
+  const allDays = buildDailySeries(ds, previousRange.start, range.end, now)
+  const currentDays: DayAggregate[] = []
+  const previousDays: DayAggregate[] = []
+  for (const d of allDays) {
+    if (d.dayStart >= range.start) currentDays.push(d)
+    else previousDays.push(d)
+  }
+  const current = sumDays(currentDays)
+  const previous = sumDays(previousDays)
   const growthCount = growths.filter((g) => g.date >= range.start && g.date < range.end).length
 
   const rows = MONTHLY_METRICS.map(({ key, label }) => {
