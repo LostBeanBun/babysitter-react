@@ -11,6 +11,7 @@ import TodayOverview from '@/components/dashboard/TodayOverview'
 import CarePlanCard from '@/components/dashboard/CarePlanCard'
 import SleepFeedModal from '@/components/dashboard/SleepFeedModal'
 import AnomalyCard from '@/components/dashboard/AnomalyCard'
+import QuickActions from '@/components/dashboard/QuickActions'
 import { formatDate } from '@/utils/format'
 import { useRecordModal } from '@/hooks/useRecordModal'
 import { useNow } from '@/hooks/useNow'
@@ -113,42 +114,7 @@ export default function DashboardView() {
 
           {/* 快捷记录（喂养 / 睡眠 / 换尿布已并入今日照护，不再重复展示） */}
           <p className="section-title">{t('dashboard.quickRecord')}</p>
-          <div className={s['quick-actions']}>
-            <button className={`${s['quick-btn']} ${s.pump}`} onClick={() => openAdd('pumping')}>
-              <span className={s['quick-icon']}>🎀</span>
-              <span className={s['quick-label']}>{t('log.filters.pumping')}</span>
-            </button>
-            <button className={`${s['quick-btn']} ${s.growth}`} onClick={() => openAdd('growth')}>
-              <span className={s['quick-icon']}>📏</span>
-              <span className={s['quick-label']}>{t('log.filters.growth')}</span>
-            </button>
-            <button className={`${s['quick-btn']} ${s.solidFood}`} onClick={() => openAdd('solidFood')}>
-              <span className={s['quick-icon']}>🍎</span>
-              <span className={s['quick-label']}>{t('log.filters.solidFood')}</span>
-            </button>
-            <button className={`${s['quick-btn']} ${s.medication}`} onClick={() => openAdd('medication')}>
-              <span className={s['quick-icon']}>💊</span>
-              <span className={s['quick-label']}>{t('log.filters.medication')}</span>
-            </button>
-            <button className={`${s['quick-btn']} ${s.vaccination}`} onClick={() => openAdd('vaccination')}>
-              <span className={s['quick-icon']}>💉</span>
-              <span className={s['quick-label']}>{t('log.filters.vaccination')}</span>
-            </button>
-            <button className={`${s['quick-btn']} ${s.temperature}`} onClick={() => openAdd('temperature')}>
-              <span className={s['quick-icon']}>🌡️</span>
-              <span className={s['quick-label']}>{t('log.filters.temperature')}</span>
-            </button>
-            <button className={`${s['quick-btn']} ${s.milestone}`} onClick={() => openAdd('milestone')}>
-              <span className={s['quick-icon']}>🌟</span>
-              <span className={s['quick-label']}>{t('log.filters.milestone')}</span>
-            </button>
-          </div>
-
-          {/* 奶睡一键（与快捷记录同组） */}
-          <button className={`btn btn-outline ${s['sleep-feed-btn']}`} onClick={openSleepFeed}>
-            <span className={s['sf-btn-icon']}>🍼😴</span>
-            <span>{t('dashboard.sleepFeedButton')}</span>
-          </button>
+          <QuickActions onAdd={openAdd} onSleepFeed={openSleepFeed} />
 
           {/* 记录弹窗 */}
           <RecordFormModal
