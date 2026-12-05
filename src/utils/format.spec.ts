@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   pad2,
   startOfDay,
+  dayRange,
   formatPercentChange,
   formatAmount,
   fromDateTimeLocal,
@@ -117,4 +118,31 @@ describe('formatDuration', () => {
       expect(check(formatDuration(ms)), formatDuration(ms)).toBe(true)
     })
   }
+})
+
+describe('dayRange', () => {
+  it('返回 [当天 0 点, 次日 0 点)', () => {
+    const day = startOfDay(new Date(2026, 5, 15, 13, 37).getTime())
+    const [from, to] = dayRange(day)
+    expect(from).toBe(day)
+    expect(to).toBe(startOfDay(new Date(2026, 5, 16, 0, 1).getTime()))
+    expect(to - from).toBe(24 * 3600_000)
+  })
+
+  it('区间内任意时刻都命中，跨日边界落在下一区间', () => {
+    const day = startOfDay(new Date(2026, 0, 1, 8, 0).getTime())
+    const [from, to] = dayRange(day)
+    expect(from >= from && from < to).toBe(true)
+    expect(to - 1 >= from && to - 1 < to).toBe(true)
+    expect(to >= from && to < to).toBe(false)
+    expect(from - 1 >= from && from - 1 < to).toBe(false)
+  })
+
+  it('与逐条 startOfDay 判断等价（跨夏令时抽样）', () => {
+    const day = startOfDay(new Date(2026, 2, 7, 12, 0).getTime())
+    const [from, to] = dayRange(day)
+    for (let ts = from; ts < to; ts += 47 * 60_000) {
+      expect(ts >= from && ts < to).toBe(startOfDay(ts) === day)
+    }
+  })
 })

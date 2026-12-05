@@ -11,7 +11,7 @@ import LogFilterBar, { type LogFilterKey } from '@/components/log/LogFilterBar'
 import RecordDeleteModal from '@/components/log/RecordDeleteModal'
 import RecordFormModal from '@/components/common/RecordFormModal'
 import { KIND_META, RECORD_KINDS } from '@/constants'
-import { startOfDay } from '@/utils/format'
+import { dayRange } from '@/utils/format'
 import { useDeleteUndo } from '@/hooks/useDeleteUndo'
 import { useRecordModal } from '@/hooks/useRecordModal'
 import type {
@@ -58,9 +58,11 @@ export default function LogView() {
 
   /** 按日期筛选：null=全部，否则为单日 0 点时间戳 */
   const [dateFilter, setDateFilter] = useState<number | null>(null)
+  /** 选中日的 [0 点, 次日 0 点) 区间：整表筛选只做区间比较，不再逐条 startOfDay */
+  const dateRange = useMemo(() => (dateFilter ? dayRange(dateFilter) : null), [dateFilter])
   function matchDate(ts: number): boolean {
-    if (!dateFilter) return true
-    return startOfDay(ts) === dateFilter
+    if (!dateRange) return true
+    return ts >= dateRange[0] && ts < dateRange[1]
   }
 
   // —— 数据查询（按当前宝宝，单查询一次读齐 10 张表；首结果返回前为 undefined，展示骨架避免空态闪烁）——
