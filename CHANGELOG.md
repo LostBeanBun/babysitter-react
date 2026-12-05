@@ -3,6 +3,16 @@
 版本号唯一来源为 `package.json`（两端仓库保持同值），每次改动都必须升版并在此登记。
 规则：`major` 不兼容变更 · `minor` 新功能 · `patch` 修复与内部调整。
 
+## [1.16.43] - 2026-12-05
+
+### 变更
+
+- 记录表单抽出 `TimeRangeFields`（开始/结束时间对）与 `SimpleTextPairForm`（辅食/用药）复用，表单组件净减约 230 行
+- `useRecordForm` 内置错误集与提交拦截，表单不再各自拼 `useFormErrors` + `useFormSubmit`
+- 新增 `--transition-interactive` 变量，替换 6 处重复的多行 transition 声明
+- `.time-row` / `.duration-hint` 转为公共样式，供时间对组件复用
+- `chartOptions` 合并奶量 / 吸奶折线构造（同一模板，仅数据与配色不同）
+
 ## [1.16.42] - 2026-12-05
 
 ### 新增
