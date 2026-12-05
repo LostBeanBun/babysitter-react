@@ -118,20 +118,26 @@ export interface TrendOptionArgs {
   yFormatter?: (v: number) => string
 }
 
-/** 奶量趋势：总瓶喂奶量折线（渐变面积，品牌主色） */
-export function milkTrendOption({ days, xLabels, theme, t, yFormatter }: TrendOptionArgs): EChartsOption {
+function mlTrendOption(
+  { days, xLabels, theme, t, yFormatter }: TrendOptionArgs,
+  seriesKey: string,
+  pick: (d: DayAggregate) => number,
+  color: string,
+  area: [string, string],
+): EChartsOption {
   return {
     tooltip: trendTooltip((v) => `${Math.round(v)} ml`),
     ...trendAxes({ theme, xLabels, yFormatter }),
-    series: [
-      areaLineSeries({
-        name: t('stats.series.milk'),
-        data: days.map((d) => d.totalMilkAmount),
-        color: CHART_COLORS.feedAmount,
-        area: ['rgba(255,107,53,0.25)', 'rgba(255,107,53,0.02)'],
-      }),
-    ],
+    series: [areaLineSeries({ name: t(seriesKey), data: days.map(pick), color, area })],
   }
+}
+
+/** 奶量趋势：总瓶喂奶量折线（渐变面积，品牌主色） */
+export function milkTrendOption(args: TrendOptionArgs): EChartsOption {
+  return mlTrendOption(args, 'stats.series.milk', (d) => d.totalMilkAmount, CHART_COLORS.feedAmount, [
+    'rgba(255,107,53,0.25)',
+    'rgba(255,107,53,0.02)',
+  ])
 }
 
 /** 睡眠趋势：每日睡眠总时长柱状图（小时） */
@@ -178,19 +184,11 @@ export function diaperTrendOption({ days, xLabels, theme, t }: TrendOptionArgs):
 }
 
 /** 吸奶趋势：每日吸奶总量折线（渐变面积） */
-export function pumpTrendOption({ days, xLabels, theme, t, yFormatter }: TrendOptionArgs): EChartsOption {
-  return {
-    tooltip: trendTooltip((v) => `${Math.round(v)} ml`),
-    ...trendAxes({ theme, xLabels, yFormatter }),
-    series: [
-      areaLineSeries({
-        name: t('stats.series.pump'),
-        data: days.map((d) => d.pumpAmount),
-        color: CHART_COLORS.pump,
-        area: ['rgba(216,168,200,0.25)', 'rgba(216,168,200,0.02)'],
-      }),
-    ],
-  }
+export function pumpTrendOption(args: TrendOptionArgs): EChartsOption {
+  return mlTrendOption(args, 'stats.series.pump', (d) => d.pumpAmount, CHART_COLORS.pump, [
+    'rgba(216,168,200,0.25)',
+    'rgba(216,168,200,0.02)',
+  ])
 }
 
 /** 体温趋势：每日平均体温折线（含 37.3℃ 发热参考线，无记录日为断点） */
