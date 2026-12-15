@@ -15,14 +15,15 @@ import {
   aggregateRange,
   compareRanges,
   earliestRecordStart,
+  shiftDays,
   sumDays,
   RANGE_PRESETS,
   type DayAggregate,
   type ComparisonResult,
   type RecordDatasets,
 } from '@/services/stats'
-import { MS_PER_DAY } from '@/constants'
-import { startOfDay } from '@/utils/format'
+import { useDst } from '@/hooks/useDst'
+import { dayRange, startOfDay } from '@/utils/format'
 import { buildRangeInsight, type InsightItem } from '@/services/insights'
 import type {
   Feeding,
@@ -45,6 +46,8 @@ export default function StatsView() {
   }, [t])
 
   const now = useNow()
+  /** 冬夏令时适配：切换后范围起止与每日分桶按本地自然日重算 */
+  const dst = useDst()
 
   // 时间范围选择（默认近 7 天：单看今天样本太少，趋势/对比更需要一段区间）
   const [rangeKey, setRangeKey] = useState('7d')
@@ -93,27 +96,30 @@ export default function StatsView() {
   )
 
   const rangeStart = useMemo(() => {
-    if (rangeKey === 'all') return allDataStart ?? startOfDay(now) - 30 * MS_PER_DAY
-    return range.getRange(now)[0]
-  }, [rangeKey, allDataStart, range, now])
+    if (rangeKey === 'all') return allDataStart ?? shiftDays(startOfDay(now), -30, dst)
+    return range.getRange(now, dst)[0]
+  }, [rangeKey, allDataStart, range, now, dst])
 
   const rangeEnd = useMemo(() => {
-    if (rangeKey === 'all') return startOfDay(now) + MS_PER_DAY
-    return range.getRange(now)[1]
-  }, [rangeKey, range, now])
+    if (rangeKey === 'all') return dayRange(startOfDay(now), dst)[1]
+    return range.getRange(now, dst)[1]
+  }, [rangeKey, range, now, dst])
 
   // 每日序列（趋势图数据）
   const days = useMemo<DayAggregate[]>(
-    () => buildDailySeries(datasets, rangeStart, rangeEnd, now),
-    [datasets, rangeStart, rangeEnd, now],
+    () => buildDailySeries(datasets, rangeStart, rangeEnd, now, dst),
+    [datasets, rangeStart, rangeEnd, now, dst],
   )
 
   // 当前区间 vs 上一等长区间（对比）
-  const previousStart = useMemo(() => rangeStart - (rangeEnd - rangeStart), [rangeStart, rangeEnd])
+  const previousStart = useMemo(
+    () => (dst && days.length > 0 ? shiftDays(rangeStart, -days.length, true) : rangeStart - (rangeEnd - rangeStart)),
+    [dst, days.length, rangeStart, rangeEnd],
+  )
   const currentAgg = useMemo(() => sumDays(days), [days])
   const previousAgg = useMemo(
-    () => aggregateRange(datasets, previousStart, rangeStart, now),
-    [datasets, previousStart, rangeStart, now],
+    () => aggregateRange(datasets, previousStart, rangeStart, now, dst),
+    [datasets, previousStart, rangeStart, now, dst],
   )
   const comparisons = useMemo<ComparisonResult[]>(() => compareRanges(currentAgg, previousAgg), [currentAgg, previousAgg])
 

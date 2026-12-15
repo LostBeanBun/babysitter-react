@@ -47,6 +47,7 @@
     "src/services/todayStats.ts",
     "src/utils/array.spec.ts",
     "src/utils/array.ts",
+    "src/utils/dst.ts",
     "src/utils/format.spec.ts",
     "src/utils/format.ts"
   ],

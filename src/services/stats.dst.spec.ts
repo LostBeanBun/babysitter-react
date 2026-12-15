@@ -6,7 +6,8 @@
  * （每年 3 月第二个周日拨快、11 月第一个周日拨慢）验证修复。
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { buildDailySeries, earliestRecordStart } from '@/services/stats'
+import { buildDailySeries, earliestRecordStart, RANGE_PRESETS } from '@/services/stats'
+import { readDstEnabled, writeDstEnabled } from '@/utils/dst'
 import type { RecordDatasets } from '@/services/stats'
 import type { Feeding, Sleep } from '@/types'
 
@@ -14,9 +15,11 @@ const REAL_TZ = process.env.TZ
 
 beforeAll(() => {
   process.env.TZ = 'America/New_York'
+  writeDstEnabled(true)
 })
 
 afterAll(() => {
+  writeDstEnabled(false)
   if (REAL_TZ === undefined) delete process.env.TZ
   else process.env.TZ = REAL_TZ
 })
@@ -122,6 +125,39 @@ describe('buildDailySeries 夏令时', () => {
     expect(days[2].sleepMs).toBe(6 * 3600_000)
     expect(days.reduce((sum, d) => sum + d.sleepMs, 0)).toBe(8 * 3600_000)
   })
+
+  it('回拨日作为序列末日时，当日睡眠时长不被末日边界吞掉', () => {
+    const days = buildDailySeries(
+      ds({ sleeps: [sleep({ startTime: at('2025-11-02T10:00:00'), endTime: at('2025-11-02T12:30:00') })] }),
+      at('2025-11-02T00:00:00'),
+      at('2025-11-03T00:00:00'),
+      at('2025-11-02T15:00:00'),
+    )
+    expect(days).toHaveLength(1)
+    expect(days[0].sleepMs).toBe(2.5 * 3600_000)
+  })
+
+  it('回拨日当天使用 today / 7d 预设区间仍包含今天且天数准确', () => {
+    const now = at('2025-11-02T15:00:00')
+    const todayPreset = RANGE_PRESETS.find((p) => p.key === 'today')!
+    const weekPreset = RANGE_PRESETS.find((p) => p.key === '7d')!
+    const [tStart, tEnd] = todayPreset.getRange(now)
+    const [wStart, wEnd] = weekPreset.getRange(now)
+
+    const todaySeries = buildDailySeries(
+      ds({ sleeps: [sleep({ startTime: at('2025-11-02T10:00:00'), endTime: at('2025-11-02T12:00:00') })] }),
+      tStart,
+      tEnd,
+      now,
+    )
+    expect(todaySeries.map((d) => d.date)).toEqual(['2025-11-02'])
+    expect(todaySeries[0].sleepMs).toBe(2 * 3600_000)
+
+    const weekSeries = buildDailySeries(ds({}), wStart, wEnd, now)
+    expect(weekSeries).toHaveLength(7)
+    expect(weekSeries[0].date).toBe('2025-10-27')
+    expect(weekSeries[6].date).toBe('2025-11-02')
+  })
 })
 
 describe('earliestRecordStart', () => {
@@ -135,5 +171,14 @@ describe('earliestRecordStart', () => {
 
   it('无任何记录返回 null', () => {
     expect(earliestRecordStart(ds({}))).toBeNull()
+  })
+})
+
+describe('dst preference', () => {
+  it('未设置时默认关闭冬夏令时适配', () => {
+    localStorage.removeItem('babysitter.dstEnabled')
+    expect(readDstEnabled()).toBe(false)
+    writeDstEnabled(true)
+    expect(readDstEnabled()).toBe(true)
   })
 })

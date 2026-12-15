@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import MonthSwitcher from '@/components/stats/MonthSwitcher'
 import MonthlyReportBody from '@/components/stats/MonthlyReportBody'
 import { buildCareInsights, buildGrowthVelocity, buildMonthlyReport, monthRange } from '@/services/monthlyReport'
+import { useDst } from '@/hooks/useDst'
 import type { RecordDatasets } from '@/services/stats'
 import { formatDuration, formatAmount } from '@/utils/format'
 import type { Baby, GrowthRecord } from '@/types'
@@ -29,16 +30,17 @@ export default function MonthlyCard({
   onMonthOffsetChange: (value: number) => void
 }) {
   const { t } = useTranslation()
+  const dst = useDst()
 
-  const month = useMemo(() => monthRange(now, monthOffset), [now, monthOffset])
+  const month = useMemo(() => monthRange(now, monthOffset, dst), [now, monthOffset, dst])
   const monthly = useMemo(
-    () => buildMonthlyReport(datasets, growths, month, now),
-    [datasets, growths, month, now],
+    () => buildMonthlyReport(datasets, growths, month, now, dst),
+    [datasets, growths, month, now, dst],
   )
   const monthlyCurrent = monthly.current
   const careInsights = useMemo(
-    () => buildCareInsights(datasets, month.start, month.end, now, monthlyCurrent),
-    [datasets, month, now, monthlyCurrent],
+    () => buildCareInsights(datasets, month.start, month.end, now, monthlyCurrent, dst),
+    [datasets, month, now, monthlyCurrent, dst],
   )
   const growthVelocity = useMemo(() => buildGrowthVelocity(growths, activeBaby ?? undefined), [growths, activeBaby])
 

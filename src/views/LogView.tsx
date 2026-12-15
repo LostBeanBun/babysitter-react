@@ -12,6 +12,7 @@ import RecordDeleteModal from '@/components/log/RecordDeleteModal'
 import RecordFormModal from '@/components/common/RecordFormModal'
 import { KIND_META, RECORD_KINDS } from '@/constants'
 import { dayRange } from '@/utils/format'
+import { useDst } from '@/hooks/useDst'
 import { useDeleteUndo } from '@/hooks/useDeleteUndo'
 import { useRecordModal } from '@/hooks/useRecordModal'
 import type {
@@ -59,7 +60,8 @@ export default function LogView() {
   /** 按日期筛选：null=全部，否则为单日 0 点时间戳 */
   const [dateFilter, setDateFilter] = useState<number | null>(null)
   /** 选中日的 [0 点, 次日 0 点) 区间：整表筛选只做区间比较，不再逐条 startOfDay */
-  const dateRange = useMemo(() => (dateFilter ? dayRange(dateFilter) : null), [dateFilter])
+  const dst = useDst()
+  const dateRange = useMemo(() => (dateFilter ? dayRange(dateFilter, dst) : null), [dateFilter, dst])
   function matchDate(ts: number): boolean {
     if (!dateRange) return true
     return ts >= dateRange[0] && ts < dateRange[1]

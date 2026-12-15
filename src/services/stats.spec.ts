@@ -212,6 +212,15 @@ describe('RANGE_PRESETS', () => {
     expect(e).toBe(s + DAY)
   })
 
+  it('month 从当月 1 日到今天结束，天数只算已过去的日子', () => {
+    const p = RANGE_PRESETS.find((x) => x.key === 'month')!
+    const [s, e] = p.getRange(now)
+    expect(s).toBe(new Date(2026, 7, 1).getTime())
+    // now = 8 月 20 日：区间到 8 月 21 日 0 点（含 20 日），共 20 天而不是整月 31 天
+    expect(e).toBe(new Date(2026, 7, 21).getTime())
+    expect(buildDailySeries(ds({}), s, e, now)).toHaveLength(20)
+  })
+
   it('all 上下界均为有限值且 start < end', () => {
     const p = RANGE_PRESETS.find((x) => x.key === 'all')!
     const [s, e] = p.getRange(now)

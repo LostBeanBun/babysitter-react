@@ -140,7 +140,7 @@ describe('dayRange', () => {
 
   it('与逐条 startOfDay 判断等价（跨夏令时抽样）', () => {
     const day = startOfDay(new Date(2026, 2, 7, 12, 0).getTime())
-    const [from, to] = dayRange(day)
+    const [from, to] = dayRange(day, true)
     for (let ts = from; ts < to; ts += 47 * 60_000) {
       expect(ts >= from && ts < to).toBe(startOfDay(ts) === day)
     }

@@ -3,6 +3,37 @@
 版本号唯一来源为 `package.json`（两端仓库保持同值），每次改动都必须升版并在此登记。
 规则：`major` 不兼容变更 · `minor` 新功能 · `patch` 修复与内部调整。
 
+## [1.16.47] - 2026-12-15
+
+### 修复
+
+- 统计页「本月」与月报按已过去的日子统计：范围截至今天（含今天），天数不再包含月末未到来的日子，修复月中查看时睡眠时长等指标的日均被整月天数稀释（例如 12 月 15 日把 15 天数据除以 31 天，日均只剩一半）
+- 新增 `monthToDateEnd`（`src/utils/format.ts`）：`RANGE_PRESETS.month` 与 `monthRange` 共用同一口径，汇总卡、趋势图、对比、月报与照护洞察的「共 N 天 / 日均」保持一致
+- 往月（月报切到上月）仍按整月统计，与上月日均对比口径不变
+
+## [1.16.46] - 2026-12-14
+
+### 修复
+
+- 移除 `src/services/anomalies.ts` 未使用的 `MS_PER_DAY` 导入，修复类型检查报错
+
+## [1.16.45] - 2026-12-14
+
+### 变更
+
+- 设置页「偏好设置」新增「冬夏令时适配」开关，默认关闭（关闭时按固定 24h 分桶与偏移，开启后按本地自然日处理 23/25 小时切换日）
+- 新增 `src/utils/dst.ts` 与 `src/hooks/useDst.ts` 管理冬夏令时适配开关
+- 统计页（`StatsView`、`SummaryCard`、`MonthlyCard`、`stats`、`insights`、`monthlyReport`）、首页今日统计与异常提示（`CarePlanCard`、`AnomalyCard`、`anomalies`）及记录页日筛选（`LogView`）全部统一按该开关计算与展示
+
+## [1.16.44] - 2026-12-14
+
+### 修复
+
+- 修复统计页 `buildDailySeries` 末日边界使用 `+ MS_PER_DAY` 在夏令时 25h 回拨日落回当天零点、导致当日睡眠时长被清零的问题（改用 `dayRange` 取次日零点）
+- 修复 `RANGE_PRESETS`（`today` / `Nd` / `all`）及 `StatsView` 范围起止在夏令时切换日用 `± MS_PER_DAY` 偏移的问题（改用 `dayRange` 与 `shiftDays`）
+- `buildDailySeries` 跳过完全落在统计区间之外的睡眠记录，避免无效桶扫描
+- 补充 `stats.dst.spec.ts` 回拨日末日睡眠与预设区间回归用例
+
 ## [1.16.43] - 2026-12-05
 
 ### 变更

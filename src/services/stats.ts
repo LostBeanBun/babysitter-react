@@ -1,7 +1,8 @@
 import type { Feeding, DiaperChange, Pumping, Sleep, SolidFood, Medication, Temperature } from '@/types'
-import { startOfDay, startOfMonth, endOfMonth, formatDate } from '@/utils/format'
+import { startOfDay, dayRange, startOfMonth, monthToDateEnd, formatDate } from '@/utils/format'
 import { overlapMs, endOf } from '@/utils/interval'
 import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
+import { readDstEnabled } from '@/utils/dst'
 
 /** 统计用的记录数据集 */
 export interface RecordDatasets {
@@ -125,6 +126,7 @@ function forEachDay<T>(
   dayMap: Map<number, DayAggregate>,
   startDay: number,
   endDay: number,
+  dst: boolean,
   getTime: (item: T) => number,
   reduce: (day: DayAggregate, item: T) => void,
 ): void {
@@ -150,8 +152,7 @@ function forEachDay<T>(
     if (time < startDay || time >= endDay) continue
     if (!(time >= cachedStart && time < cachedEnd)) {
       cachedStart = startOfDay(time)
-      // +25h 必定落在次日（本地日长 23~25 小时），据此得到准确的次日零点
-      cachedEnd = startOfDay(cachedStart + 25 * MS_PER_HOUR)
+      cachedEnd = dst ? startOfDay(cachedStart + 25 * MS_PER_HOUR) : cachedStart + MS_PER_DAY
       cachedDay = dayMap.get(cachedStart)
     }
     if (cachedDay) reduce(cachedDay, item)
@@ -164,35 +165,46 @@ export function buildDailySeries(
   start: number,
   end: number,
   now: number = Date.now(),
+  dst: boolean = readDstEnabled(),
 ): DayAggregate[] {
   const days: DayAggregate[] = []
   const startDay = startOfDay(start)
   const endDay = startOfDay(end)
-  // 按自然日推进而非固定 24h 步长：夏令时切换的 23h / 25h 天会让
-  // t += MS_PER_DAY 的桶偏移出本地零点，切换日之后记录 startOfDay 查表落空被静默丢弃
-  for (let d = new Date(startDay); d.getTime() < endDay; d.setDate(d.getDate() + 1)) {
-    days.push(emptyDay(d.getTime()))
+  // 启用冬夏令时适配时按自然日推进（避免 23h/25h 切换日偏移出零点）；关闭时按固定 24h 步长推进
+  if (dst) {
+    for (let d = new Date(startDay); d.getTime() < endDay; d.setDate(d.getDate() + 1)) {
+      days.push(emptyDay(d.getTime()))
+    }
+  } else {
+    for (let t = startDay; t < endDay; t += MS_PER_DAY) {
+      days.push(emptyDay(t))
+    }
   }
   const dayMap = new Map<number, DayAggregate>()
   for (const d of days) dayMap.set(d.dayStart, d)
 
   // 睡眠可能跨天：按与每日窗口的重叠时长分摊（未结束的按 now 截断）
-  const dayEnds = days.map((d, i) => days[i + 1]?.dayStart ?? startOfDay(d.dayStart + MS_PER_DAY))
-  // 按起止日直接定位重叠的桶区间，避免 O(睡眠数 × 天数) 的全量扫描
-  const dayIndex = new Map(days.map((d, i) => [d.dayStart, i]))
-  for (const s of ds.sleeps) {
-    const sleepEnd = endOf(s.startTime, s.endTime, s.duration, now)
-    if (sleepEnd <= s.startTime) continue
-    const fromIdx = dayIndex.get(startOfDay(s.startTime)) ?? 0
-    const toIdx = dayIndex.get(startOfDay(sleepEnd)) ?? days.length - 1
-    for (let i = fromIdx; i <= toIdx && i < days.length; i++) {
-      if (dayEnds[i] <= s.startTime) continue
-      if (days[i].dayStart >= sleepEnd) break
-      days[i].sleepMs += overlapMs(s.startTime, sleepEnd, days[i].dayStart, dayEnds[i], now)
+  if (days.length > 0) {
+    const dayEnds = days.map((d, i) => days[i + 1]?.dayStart ?? dayRange(d.dayStart, dst)[1])
+    const rangeFirst = days[0].dayStart
+    const rangeLastEnd = dayEnds[days.length - 1]
+    // 按起止日直接定位重叠的桶区间，避免 O(睡眠数 × 天数) 的全量扫描
+    const dayIndex = new Map(days.map((d, i) => [d.dayStart, i]))
+    for (const s of ds.sleeps) {
+      const sleepEnd = endOf(s.startTime, s.endTime, s.duration, now)
+      if (sleepEnd <= s.startTime) continue
+      if (sleepEnd <= rangeFirst || s.startTime >= rangeLastEnd) continue
+      const fromIdx = dayIndex.get(startOfDay(s.startTime)) ?? 0
+      const toIdx = dayIndex.get(startOfDay(sleepEnd)) ?? days.length - 1
+      for (let i = fromIdx; i <= toIdx && i < days.length; i++) {
+        if (dayEnds[i] <= s.startTime) continue
+        if (days[i].dayStart >= sleepEnd) break
+        days[i].sleepMs += overlapMs(s.startTime, sleepEnd, days[i].dayStart, dayEnds[i], now)
+      }
     }
   }
 
-  forEachDay(ds.feedings, dayMap, startDay, endDay, (f) => f.startTime, (d, f) => {
+  forEachDay(ds.feedings, dayMap, startDay, endDay, dst, (f) => f.startTime, (d, f) => {
     d.feedCount++
     if (f.type === 'breast') {
       d.breastCount++
@@ -210,28 +222,28 @@ export function buildDailySeries(
     }
   })
 
-  forEachDay(ds.pumpings, dayMap, startDay, endDay, (p) => p.startTime, (d, p) => {
+  forEachDay(ds.pumpings, dayMap, startDay, endDay, dst, (p) => p.startTime, (d, p) => {
     d.pumpCount++
     d.pumpAmount += p.amount ?? 0
     d.pumpMs += p.duration ?? 0
   })
 
-  forEachDay(ds.diapers, dayMap, startDay, endDay, (dp) => dp.time, (d, dp) => {
+  forEachDay(ds.diapers, dayMap, startDay, endDay, dst, (dp) => dp.time, (d, dp) => {
     d.diaperCount++
     if (dp.type === 'wet' || dp.type === 'both') d.wetCount++
     if (dp.type === 'dirty' || dp.type === 'both') d.dirtyCount++
   })
 
-  forEachDay(ds.solidFoods ?? [], dayMap, startDay, endDay, (sf) => sf.time, (d) => {
+  forEachDay(ds.solidFoods ?? [], dayMap, startDay, endDay, dst, (sf) => sf.time, (d) => {
     d.solidFoodCount++
   })
 
-  forEachDay(ds.medications ?? [], dayMap, startDay, endDay, (m) => m.time, (d) => {
+  forEachDay(ds.medications ?? [], dayMap, startDay, endDay, dst, (m) => m.time, (d) => {
     d.medicationCount++
   })
 
   // 体温：每天聚合次数与均值
-  forEachDay(ds.temperatures ?? [], dayMap, startDay, endDay, (tmp) => tmp.time, (d, tmp) => {
+  forEachDay(ds.temperatures ?? [], dayMap, startDay, endDay, dst, (tmp) => tmp.time, (d, tmp) => {
     d.temperatureCount++
     d.temperatureAvg += tmp.value
   })
@@ -281,8 +293,9 @@ export function aggregateRange(
   start: number,
   end: number,
   now: number = Date.now(),
+  dst: boolean = readDstEnabled(),
 ): RangeAggregate {
-  return sumDays(buildDailySeries(ds, start, end, now))
+  return sumDays(buildDailySeries(ds, start, end, now, dst))
 }
 
 /** 区间比较结果：当前 vs 上一周期 */
@@ -334,7 +347,15 @@ export interface RangePreset {
   key: string
   label: string
   /** 返回 [start, end] 毫秒时间戳 */
-  getRange: (now: number) => [number, number]
+  getRange: (now: number, dst?: boolean) => [number, number]
+}
+
+/** 按日偏移（启用冬夏令时适配时按本地自然日偏移，关闭时按固定 24h 偏移） */
+export function shiftDays(dayStart: number, deltaDays: number, dst: boolean = readDstEnabled()): number {
+  if (!dst) return dayStart + deltaDays * MS_PER_DAY
+  const d = new Date(dayStart)
+  d.setDate(d.getDate() + deltaDays)
+  return d.getTime()
 }
 
 /** 最近 n 天（含今天）预设 */
@@ -342,9 +363,9 @@ function daysPreset(n: number, label: string): RangePreset {
   return {
     key: `${n}d`,
     label,
-    getRange: (now) => {
+    getRange: (now, dst = readDstEnabled()) => {
       const todayStart = startOfDay(now)
-      return [todayStart - (n - 1) * MS_PER_DAY, todayStart + MS_PER_DAY]
+      return [shiftDays(todayStart, -(n - 1), dst), dayRange(todayStart, dst)[1]]
     },
   }
 }
@@ -353,10 +374,7 @@ export const RANGE_PRESETS: RangePreset[] = [
   {
     key: 'today',
     label: 'stats.periods.today',
-    getRange: (now) => {
-      const s = startOfDay(now)
-      return [s, s + MS_PER_DAY]
-    },
+    getRange: (now, dst = readDstEnabled()) => dayRange(startOfDay(now), dst),
   },
   daysPreset(7, 'stats.periods.week7'),
   daysPreset(14, 'stats.periods.week14'),
@@ -364,12 +382,16 @@ export const RANGE_PRESETS: RangePreset[] = [
   {
     key: 'month',
     label: 'stats.periods.month',
-    getRange: (now) => [startOfMonth(now), endOfMonth(now)],
+    // 本月按已过去的日子统计：与月报口径一致，未到来的日子不计入天数与日均
+    getRange: (now, dst = readDstEnabled()) => [
+      startOfMonth(now),
+      monthToDateEnd(now, dst),
+    ],
   },
   {
     key: 'all',
     label: 'stats.periods.all',
     // 实际起点由视图按数据集最早记录钳制（earliestRecordStart），此处仅为占位
-    getRange: (now) => [0, startOfDay(now) + MS_PER_DAY],
+    getRange: (now, dst = readDstEnabled()) => [0, dayRange(startOfDay(now), dst)[1]],
   },
 ]

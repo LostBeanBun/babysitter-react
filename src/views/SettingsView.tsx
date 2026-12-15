@@ -6,14 +6,17 @@ import PageHeader from '@/components/common/PageHeader'
 import BabyListCard from '@/components/settings/BabyListCard'
 import DataManageCard from '@/components/settings/DataManageCard'
 import ReminderCard from '@/components/settings/ReminderCard'
+import ReminderToggle from '@/components/settings/ReminderToggle'
 import ShareCard from '@/components/settings/ShareCard'
 import AboutCard from '@/components/settings/AboutCard'
+import { useDst, toggleDstEnabled } from '@/hooks/useDst'
 import { useBabies } from '@/stores/baby'
 import s from './SettingsView.module.css'
 
 export default function SettingsView() {
   const { t } = useTranslation()
   const { activeBaby } = useBabies()
+  const dst = useDst()
 
   useEffect(() => {
     document.title = `${t('nav.settings')} · ${t('app.name')}`
@@ -30,6 +33,17 @@ export default function SettingsView() {
       {/* 提醒设置 */}
       <p className="section-title">{t('settings.reminderSectionTitle')}</p>
       <ReminderCard activeBaby={activeBaby ?? null} />
+
+      {/* 偏好设置 */}
+      <p className="section-title">{t('settings.preferences')}</p>
+      <div className="card">
+        <ReminderToggle
+          title={t('settings.dstTitle')}
+          sub={t('settings.dstSub')}
+          enabled={dst}
+          onToggle={toggleDstEnabled}
+        />
+      </div>
 
       {/* 分享给朋友 */}
       <p className="section-title">{t('settings.shareSection')}</p>

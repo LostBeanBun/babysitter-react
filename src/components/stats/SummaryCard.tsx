@@ -7,6 +7,7 @@ import ReportActions from '@/components/stats/ReportActions'
 import { useBabies } from '@/stores/baby'
 import { useRecordsLive } from '@/hooks/useRecordsLive'
 import { buildRangeInsight, type InsightItem } from '@/services/insights'
+import { useDst } from '@/hooks/useDst'
 import type { RangeAggregate, RecordDatasets } from '@/services/stats'
 import { formatDuration, formatAmount } from '@/utils/format'
 import s from './SummaryCard.module.css'
@@ -33,6 +34,7 @@ export default function SummaryCard({
 }) {
   const { t } = useTranslation()
   const { activeBabyId } = useBabies()
+  const dst = useDst()
   const growthsResult = useRecordsLive('growths', activeBabyId)
   const growths = useMemo(() => growthsResult ?? [], [growthsResult])
 
@@ -110,8 +112,8 @@ export default function SummaryCard({
 
   // —— 区间小结：跟随所选时间范围（「全部」没有可比的上期，不展示）——
   const insight = useMemo(
-    () => (rangeKey === 'all' ? null : buildRangeInsight(datasets, rangeStart, rangeEnd, now)),
-    [rangeKey, datasets, rangeStart, rangeEnd, now],
+    () => (rangeKey === 'all' ? null : buildRangeInsight(datasets, rangeStart, rangeEnd, now, dst)),
+    [rangeKey, datasets, rangeStart, rangeEnd, now, dst],
   )
 
   function insightText(item: InsightItem): string {

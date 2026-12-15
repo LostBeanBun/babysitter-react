@@ -10,8 +10,9 @@ import { buildCarePlan } from '@/services/carePlan'
 import { buildHandoffSummary, formatHandoffText } from '@/services/handoff'
 import { computeTodayStats } from '@/services/todayStats'
 import { dailyGuide } from '@/utils/dailyGuides'
-import { startOfDay } from '@/utils/format'
-import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
+import { dayRange, startOfDay } from '@/utils/format'
+import { MS_PER_HOUR } from '@/constants'
+import { useDst } from '@/hooks/useDst'
 import { loadReminders } from '@/utils/reminderScheduler'
 import HandoffModal from '@/components/dashboard/HandoffModal'
 import CarePlanRows from '@/components/dashboard/CarePlanRows'
@@ -75,9 +76,10 @@ export default function CarePlanCard({ now, onAdd }: CarePlanCardProps) {
     [temperaturesResult, isPending],
   )
 
+  const dst = useDst()
   const todayStart = startOfDay(now)
-  /** 当日结束（不含）：次日 0 点 */
-  const todayEnd = todayStart + MS_PER_DAY
+  /** 当日结束（不含）：次日 0 点（冬夏令时适配开启时按本地自然日取次日零点） */
+  const todayEnd = dayRange(todayStart, dst)[1]
 
   /** 今日汇总：奶量 / 喂养次数 / 吸奶 / 母乳库存 / 睡眠 / 尿布（按当日边界裁剪） */
   const stats = useMemo(

@@ -29,15 +29,22 @@ function growth(date: number, weight?: number, height?: number, headCircumferenc
 const NOW = at(2026, 11, 15, 12)
 
 describe('monthRange', () => {
-  it('返回本月的起止（end 为下月 1 日）', () => {
+  it('本月截至今天（含今天），未到来的日子不计入天数', () => {
     const range = monthRange(NOW)
     expect(range.start).toBe(at(2026, 11, 1))
-    expect(range.end).toBe(at(2026, 12, 1))
+    // NOW = 11 月 15 日：区间到 11 月 16 日 0 点（含 15 日一整天）
+    expect(range.end).toBe(at(2026, 11, 16))
     expect(range.key).toBe('2026-11')
   })
 
-  it('offset=-1 返回上月并正确跨年', () => {
+  it('月末当天仍只到次日 0 点', () => {
+    const range = monthRange(at(2026, 11, 30, 22))
+    expect(range.end).toBe(at(2026, 12, 1))
+  })
+
+  it('offset=-1 的往月按整月统计，并正确跨年', () => {
     expect(monthRange(NOW, -1).key).toBe('2026-10')
+    expect(monthRange(NOW, -1).end).toBe(at(2026, 11, 1))
     const jan = monthRange(at(2026, 1, 10), -1)
     expect(jan.start).toBe(at(2025, 12, 1))
     expect(jan.end).toBe(at(2026, 1, 1))
@@ -54,11 +61,12 @@ describe('buildMonthlyReport', () => {
   }
   const growths = [growth(at(2026, 11, 8), 6.2), growth(at(2026, 10, 8), 6.0)]
 
-  it('汇总当前月并统计本月成长记录数', () => {
+  it('汇总当前月并统计本月成长记录数（天数截至今天）', () => {
     const report = buildMonthlyReport(ds, growths, monthRange(NOW), NOW)
     expect(report.current.feedCount).toBe(1)
     expect(report.current.totalMilkAmount).toBe(120)
-    expect(report.current.dayCount).toBe(30)
+    // 11 月 1 日 ~ 15 日 = 15 天，月末未到来的日子不计入天数
+    expect(report.current.dayCount).toBe(15)
     expect(report.current.sleepMs).toBe(2 * 3600_000)
     expect(report.growthCount).toBe(1)
     expect(report.hasData).toBe(true)
@@ -69,9 +77,16 @@ describe('buildMonthlyReport', () => {
     const milk = report.rows.find((r) => r.key === 'totalMilkAmount')!
     expect(milk.current).toBe(120)
     expect(milk.previous).toBe(60)
-    expect(milk.currentDaily).toBe(4)
+    // 本月日均 = 120 / 已过 15 天；上月日均 = 60 / 整月 31 天
+    expect(milk.currentDaily).toBe(8)
     expect(milk.previousDaily).toBeCloseTo(60 / 31, 6)
-    expect(milk.change).toBeCloseTo(((4 - 60 / 31) / (60 / 31)) * 100, 6)
+    expect(milk.change).toBeCloseTo(((8 - 60 / 31) / (60 / 31)) * 100, 6)
+  })
+
+  it('睡眠日均按已过天数换算，不被月末未到来的日子稀释', () => {
+    const report = buildMonthlyReport(ds, growths, monthRange(NOW), NOW)
+    const sleepRow = report.rows.find((r) => r.key === 'sleepMs')!
+    expect(sleepRow.currentDaily).toBeCloseTo((2 * 3600_000) / 15, 6)
   })
 
   it('空月份 hasData 为 false', () => {

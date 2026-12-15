@@ -7,6 +7,7 @@ import { useBabies } from '@/stores/baby'
 import { useRecordsLive } from '@/hooks/useRecordsLive'
 import { useDeleteUndo } from '@/hooks/useDeleteUndo'
 import { buildAnomalyHints, type AnomalyHint } from '@/services/anomalies'
+import { useDst } from '@/hooks/useDst'
 import { formatDuration } from '@/utils/format'
 import s from './AnomalyCard.module.css'
 
@@ -56,9 +57,10 @@ export default function AnomalyCard({ now }: AnomalyCardProps) {
     [temperaturesResult, isPending],
   )
 
+  const dst = useDst()
   const hints = useMemo(
-    () => buildAnomalyHints({ now, feedings, diapers, sleeps, temperatures }),
-    [now, feedings, diapers, sleeps, temperatures],
+    () => buildAnomalyHints({ now, feedings, diapers, sleeps, temperatures, dst }),
+    [now, feedings, diapers, sleeps, temperatures, dst],
   )
 
   if (hints.length === 0) return null

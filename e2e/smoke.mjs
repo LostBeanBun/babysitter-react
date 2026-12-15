@@ -653,6 +653,12 @@ async function main() {
       (tabs?.monthSummaryCount ?? 0) >= 6,
       `${tabs?.monthSummaryCount ?? 0} 项 · ${tabs?.monthLabel ?? '无月份'} · ${tabs?.monthSub ?? '无副标题'}`,
     )
+    // 本月按已过去的日子统计：月末未到来的日子不计入天数（否则日均会被稀释成一半）
+    check(
+      `${theme}月报天数截至今天`,
+      (tabs?.monthSub ?? '').includes(`共 ${new Date().getDate()} 天`),
+      tabs?.monthSub ?? '',
+    )
     check(
       `${theme}月报环比按日均展示`,
       (tabs?.monthRowTexts.length ?? 0) >= 6 && tabs.monthRowTexts.every((text) => text.includes('上月日均')),
@@ -702,6 +708,19 @@ async function main() {
     insightItems.length > 0 && !staleItem,
     staleItem || insightItems[0]?.trim() || '无条目',
   )
+
+  // 本月口径（1.16.47 回归点）：天数截至今天，日均不被月末未到来的日子稀释
+  const dayOfMonth = new Date().getDate()
+  await page.selectOption('#range-select', 'month')
+  await page.waitForTimeout(800)
+  const monthRangeSub = (await page.locator('[class*="overview-sub"]').first().innerText()).trim()
+  check(
+    '本月区间天数截至今天',
+    monthRangeSub.includes(`共 ${dayOfMonth} 天`),
+    monthRangeSub,
+  )
+  await page.selectOption('#range-select', '30d')
+  await page.waitForTimeout(600)
   await page.screenshot({ path: join(OUT_DIR, 'light-stats-30d.png'), fullPage: true })
 
   // 儿保报告 PNG 导出（1.12.2 回归点）：按钮在「总览」tab，下载真实 PNG
@@ -1065,6 +1084,42 @@ async function main() {
       afterToggle.scoped?.feed?.enabled === false &&
       afterToggle.legacy?.feed?.enabled === true,
     `reminders.1 ${beforeToggle.scoped?.feed?.enabled} → ${afterToggle.scoped?.feed?.enabled} · 旧全局键 ${afterToggle.legacy?.feed?.enabled}`,
+  )
+
+  // 冬夏令时适配开关（1.16.47 回归点）：默认关闭，切换写入 localStorage，刷新后开关与口径一致
+  const dstRow = page.locator('[class*="reminder-row"]').filter({ hasText: '冬夏令时适配' }).first()
+  const dstSwitch = dstRow.locator('[role="switch"]').first()
+  const dstRead = () => page.evaluate(() => localStorage.getItem('babysitter.dstEnabled'))
+  check(
+    '设置页有「冬夏令时适配」开关',
+    (await dstSwitch.count()) === 1 && (await dstRow.innerText()).includes('冬夏令时适配'),
+    (await dstRow.innerText()).replace(/\n+/g, ' | '),
+  )
+  const dstAria = await dstSwitch.getAttribute('aria-checked')
+  check(
+    '冬夏令时适配默认关闭',
+    dstAria === 'false' && (await dstRead()) !== 'true',
+    `aria=${dstAria} · storage=${await dstRead()}`,
+  )
+  await dstSwitch.click()
+  await page.waitForTimeout(300)
+  check('开启冬夏令时适配写入 localStorage', (await dstRead()) === 'true', String(await dstRead()))
+  await page.reload({ waitUntil: 'networkidle' })
+  await settle(page)
+  const dstRowAfter = page.locator('[class*="reminder-row"]').filter({ hasText: '冬夏令时适配' }).first()
+  const dstSwitchAfter = dstRowAfter.locator('[role="switch"]').first()
+  const dstAriaAfter = await dstSwitchAfter.getAttribute('aria-checked')
+  check(
+    '刷新后冬夏令时适配保持开启',
+    dstAriaAfter === 'true',
+    `aria=${dstAriaAfter} · storage=${await dstRead()}`,
+  )
+  await dstSwitchAfter.click()
+  await page.waitForTimeout(300)
+  check(
+    '关闭冬夏令时适配恢复默认口径',
+    (await dstSwitchAfter.getAttribute('aria-checked')) === 'false' && (await dstRead()) === 'false',
+    `aria=${await dstSwitchAfter.getAttribute('aria-checked')} · storage=${await dstRead()}`,
   )
 
   // 通知权限状态行（1.14.1 回归点）：按 Notification.permission 展示，拒绝时给出可操作提示
