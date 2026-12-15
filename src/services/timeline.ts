@@ -256,3 +256,23 @@ export function buildTimelineEntries(data: TimelineData): TimelineEntry[] {
 
   return list.sort((a, b) => b.time - a.time)
 }
+
+/** 记录备注：仅部分类型带 notes 字段 */
+function entryNotes(entry: TimelineEntry): string {
+  const raw = entry.raw as { notes?: unknown }
+  return typeof raw.notes === 'string' ? raw.notes : ''
+}
+
+/**
+ * 按关键词过滤时间轴条目：
+ * - 忽略大小写与首尾空白，多个空白分隔的词需要全部命中
+ * - 搜索范围覆盖标题、详情与备注
+ */
+export function filterTimelineEntries(entries: TimelineEntry[], query: string): TimelineEntry[] {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return entries
+  return entries.filter((entry) => {
+    const text = `${entry.title}\n${entry.detail}\n${entryNotes(entry)}`.toLowerCase()
+    return tokens.every((token) => text.includes(token))
+  })
+}

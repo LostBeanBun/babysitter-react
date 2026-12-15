@@ -1,8 +1,62 @@
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-1);
+}
+
+.search-icon {
+  position: absolute;
+  left: calc(var(--space-1) + var(--space-3));
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding-left: calc(var(--space-1) + var(--space-3) + 26px);
+  padding-right: 44px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+  font-size: var(--fs-13);
+}
+
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-clear {
+  position: absolute;
+  right: var(--space-1);
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: var(--fs-14);
+  background: transparent;
+  transition:
+    color var(--dur-base) var(--ease-out),
+    transform var(--dur-slow) var(--spring);
+}
+
+.search-clear:hover {
+  color: var(--primary);
+}
+
+.search-clear:active {
+  transform: scale(var(--tap-scale-strong));
+}
+
 .filter-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px var(--space-1) 14px;
+  padding: var(--space-2) var(--space-1) 14px;
 }
 
 .filter-select-label {

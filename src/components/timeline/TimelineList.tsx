@@ -14,7 +14,7 @@ import type {
   Temperature,
   Milestone,
 } from '@/types'
-import { buildTimelineEntries } from '@/services/timeline'
+import { buildTimelineEntries, filterTimelineEntries } from '@/services/timeline'
 import type { TimelineEntry } from '@/services/timeline'
 import { startOfDay } from '@/utils/format'
 import TimelineItem from '@/components/timeline/TimelineItem'
@@ -33,6 +33,8 @@ export interface TimelineListProps {
   vaccinations?: Vaccination[]
   temperatures?: Temperature[]
   milestones?: Milestone[]
+  /** 关键词搜索（匹配标题 / 详情 / 备注） */
+  query?: string
   /** 是否按天分组显示（默认按时间倒序扁平显示） */
   grouped?: boolean
   /** 正在等待删除确认的条目 key（`kind-id`，与列表 key 一致，用于高亮选中的删除目标） */
@@ -65,6 +67,7 @@ export default function TimelineList(props: TimelineListProps) {
     vaccinations,
     temperatures,
     milestones,
+    query,
     grouped,
     deletingKey,
     selectedKey,
@@ -73,7 +76,7 @@ export default function TimelineList(props: TimelineListProps) {
     onDelete,
   } = props
 
-  const entries = useMemo<TimelineEntry[]>(
+  const allEntries = useMemo<TimelineEntry[]>(
     () =>
       buildTimelineEntries({
         feedings,
@@ -89,6 +92,8 @@ export default function TimelineList(props: TimelineListProps) {
       }),
     [feedings, diapers, pumpings, sleeps, growths, solidFoods, medications, vaccinations, temperatures, milestones],
   )
+
+  const entries = useMemo(() => filterTimelineEntries(allEntries, query ?? ''), [allEntries, query])
 
   /** 按天分组 */
   const groupedEntries = useMemo(() => {

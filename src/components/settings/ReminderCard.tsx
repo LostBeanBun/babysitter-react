@@ -20,7 +20,12 @@ import {
 import { recommendedIntervalMs } from '@/utils/feedingGuide'
 import { useBabies } from '@/stores/baby'
 import { toast } from '@/stores/toast'
-import { getNotifyStatus, requestNotifyPermission, type NotifyStatus } from '@/services/notification'
+import {
+  getNotifyStatus,
+  requestNotifyPermission,
+  showReminderNotification,
+  type NotifyStatus,
+} from '@/services/notification'
 import type { Baby } from '@/types'
 import s from './ReminderCard.module.css'
 
@@ -44,6 +49,16 @@ export default function ReminderCard({ activeBaby }: { activeBaby: Baby | null }
     return () => document.removeEventListener('visibilitychange', refresh)
   }, [])
 
+  /** 通知不可用时给出对应提示；可用返回 false */
+  function warnIfNotifyBlocked(status: NotifyStatus): boolean {
+    if (status === 'granted') return false
+    if (status === 'denied') toast(t('settings.notifyDeniedToast'))
+    else if (status === 'unsupported') toast(t('settings.notifyUnsupportedToast'))
+    else if (status === 'ios-install') toast(t('settings.notifyIosToast'))
+    else toast(t('settings.notifyDefaultToast'))
+    return true
+  }
+
   async function toggleReminder(type: ReminderType) {
     if (!reminders) return
     const next: ReminderConfig = {
@@ -54,11 +69,29 @@ export default function ReminderCard({ activeBaby }: { activeBaby: Baby | null }
     if (next[type].enabled) {
       const status = await requestNotifyPermission()
       setNotifyStatus(status)
-      if (status === 'denied') toast(t('settings.notifyDeniedToast'))
-      else if (status === 'unsupported') toast(t('settings.notifyUnsupportedToast'))
-      else if (status === 'ios-install') toast(t('settings.notifyIosToast'))
+      warnIfNotifyBlocked(status)
     }
     saveReminders(next, activeBabyId)
+  }
+
+  /** 发送一条测试系统通知：未授权时先申请权限，被拒绝 / 不支持 / iOS 未安装给出对应提示 */
+  const [notifyTesting, setNotifyTesting] = useState(false)
+  async function sendTestNotification() {
+    if (notifyTesting) return
+    setNotifyTesting(true)
+    try {
+      const status = await requestNotifyPermission()
+      setNotifyStatus(status)
+      if (warnIfNotifyBlocked(status)) return
+      await showReminderNotification({
+        title: t('settings.testNotifyTitle'),
+        body: t('settings.testNotifyBody'),
+        tag: 'test-notification',
+      })
+      toast(t('settings.testNotifySent'))
+    } finally {
+      setNotifyTesting(false)
+    }
   }
 
   /** 间隔提交：组件已钳制边界，此处合并写状态与持久化（React 状态异步，分两步会存旧值） */
@@ -136,6 +169,14 @@ export default function ReminderCard({ activeBaby }: { activeBaby: Baby | null }
         {activeBaby ? t('settings.reminderScope', { name: activeBaby.name }) : t('settings.reminderScopeNoBaby')}
       </p>
       <NotifyStatusRow status={notifyStatus} />
+      <button
+        type="button"
+        className={`btn btn-outline ${s['notify-test']}`}
+        disabled={notifyTesting}
+        onClick={sendTestNotification}
+      >
+        {t('settings.testNotify')}
+      </button>
       {reminders &&
         reminderRows.map((r) => (
           <div key={r.type} className={s['reminder-block']}>

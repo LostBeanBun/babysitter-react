@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildTimelineEntries, KIND_COLORS } from '@/services/timeline'
+import { buildTimelineEntries, filterTimelineEntries, KIND_COLORS } from '@/services/timeline'
 import type { TimelineData } from '@/services/timeline'
 import type {
   Feeding,
@@ -272,5 +272,41 @@ describe('buildTimelineEntries', () => {
 
     const [noNotes] = buildTimelineEntries({ ...empty, milestones: [milestone({})] })
     expect(noNotes.detail).toBe(t('common.recorded'))
+  })
+})
+
+describe('filterTimelineEntries', () => {
+  const entries = () =>
+    buildTimelineEntries({
+      ...empty,
+      feedings: [feed({ amount: 120 })],
+      growths: [growth({ notes: '儿保体检' })],
+      medications: [medication({ name: 'Vitamin D3', notes: 'Take after meal' })],
+    })
+
+  it('空白关键词返回全部条目', () => {
+    const list = entries()
+    expect(filterTimelineEntries(list, '')).toBe(list)
+    expect(filterTimelineEntries(list, '   ')).toBe(list)
+  })
+
+  it('按标题、详情、备注匹配，忽略大小写', () => {
+    const list = entries()
+    const growthHits = filterTimelineEntries(list, '儿保体检')
+    expect(growthHits).toHaveLength(1)
+    expect(growthHits[0]!.kind).toBe('growth')
+
+    const medHits = filterTimelineEntries(list, 'vitamin d3')
+    expect(medHits).toHaveLength(1)
+    expect(medHits[0]!.kind).toBe('medication')
+
+    expect(filterTimelineEntries(list, 'AFTER')).toHaveLength(1)
+  })
+
+  it('多个关键词需全部命中，无结果返回空数组', () => {
+    const list = entries()
+    expect(filterTimelineEntries(list, 'vitamin after')).toHaveLength(1)
+    expect(filterTimelineEntries(list, 'vitamin 儿保')).toEqual([])
+    expect(filterTimelineEntries(list, '不存在')).toEqual([])
   })
 })

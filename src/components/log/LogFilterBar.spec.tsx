@@ -1,10 +1,10 @@
 /**
- * 记录页筛选栏：类型下拉、单日筛选面板、日期标签与清除。
+ * 记录页筛选栏：关键词搜索、类型下拉、单日筛选面板、日期标签与清除。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from 'react'
 import i18n from '@/i18n'
-import { flush, render, typeInto, type RenderResult } from '@/test/render'
+import { click, flush, render, typeInto, type RenderResult } from '@/test/render'
 import { KIND_META, RECORD_KINDS } from '@/constants'
 import LogFilterBar, { type LogFilterKey } from './LogFilterBar'
 
@@ -19,14 +19,21 @@ let rendered: RenderResult | null = null
 function mountBar(
   filter: LogFilterKey = 'all',
   dateFilter: number | null = null,
-  onChange: { filter?: (value: LogFilterKey) => void; date?: (value: number | null) => void } = {},
+  onChange: {
+    filter?: (value: LogFilterKey) => void
+    date?: (value: number | null) => void
+    query?: (value: string) => void
+  } = {},
+  query = '',
 ): void {
   rendered = render(
     <LogFilterBar
       filter={filter}
       dateFilter={dateFilter}
+      query={query}
       onFilterChange={onChange.filter ?? (() => {})}
       onDateFilterChange={onChange.date ?? (() => {})}
+      onQueryChange={onChange.query ?? (() => {})}
     />,
   )
 }
@@ -86,8 +93,10 @@ describe('LogFilterBar', () => {
       <LogFilterBar
         filter="all"
         dateFilter={OTHER_START}
+        query=""
         onFilterChange={() => {}}
         onDateFilterChange={() => {}}
+        onQueryChange={() => {}}
       />,
     )
     expect(document.body.querySelector('[class*="date-selected-label"]')?.textContent).toBe('1/2')
@@ -117,5 +126,28 @@ describe('LogFilterBar', () => {
     )!
     clear.click()
     expect(date).toHaveBeenCalledWith(null)
+  })
+
+  it('搜索框输入与清除发出 onQueryChange', async () => {
+    const query = vi.fn()
+    mountBar('all', null, { query })
+    await flush()
+    const input = document.body.querySelector<HTMLInputElement>(
+      `input[aria-label="${t('log.searchLabel')}"]`,
+    )!
+    expect(input.getAttribute('placeholder')).toBe(t('log.searchPlaceholder'))
+    expect(document.body.querySelector(`button[aria-label="${t('log.searchClear')}"]`)).toBeNull()
+
+    typeInto(input, '儿保')
+    expect(query).toHaveBeenCalledWith('儿保')
+
+    rendered!.unmount()
+    mountBar('all', null, { query }, '儿保')
+    await flush()
+    const clear = document.body.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t('log.searchClear')}"]`,
+    )!
+    click(clear)
+    expect(query).toHaveBeenCalledWith('')
   })
 })

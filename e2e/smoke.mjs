@@ -941,6 +941,36 @@ async function main() {
   await editDialog.getByRole('button', { name: '取消' }).click()
   await page.waitForTimeout(400)
 
+  // 记录页关键词搜索（1.17.0 新功能）：匹配备注、无结果空态、清除恢复
+  const searchBox = page.getByRole('searchbox', { name: '搜索记录' }).first()
+  check('记录页显示关键词搜索框', (await searchBox.count()) === 1)
+  const logCountBeforeSearch = await page.locator('[class*="tl-item"]').count()
+  await searchBox.fill('儿保体检')
+  await page.waitForTimeout(300)
+  const growthSearchVisible = await growthItem.isVisible().catch(() => false)
+  const logCountAfterSearch = await page.locator('[class*="tl-item"]').count()
+  check(
+    '关键词搜索按备注命中年记录并过滤其他条目',
+    growthSearchVisible && logCountAfterSearch === 1 && logCountAfterSearch < logCountBeforeSearch,
+    `命中 ${logCountAfterSearch} / 搜索前 ${logCountBeforeSearch}`,
+  )
+  await searchBox.fill('不存在的关键词xyz')
+  await page.waitForTimeout(300)
+  const emptySearchText = await page
+    .locator('[class*="empty-inline"]')
+    .first()
+    .innerText()
+    .catch(() => '')
+  check('搜索无结果展示无匹配空态', emptySearchText.includes('没有匹配的记录'), emptySearchText.replace(/\s+/g, ' '))
+  await page.getByRole('button', { name: '清除搜索' }).first().click()
+  await page.waitForTimeout(300)
+  const logCountAfterClear = await page.locator('[class*="tl-item"]').count()
+  check(
+    '清除搜索后恢复全部记录',
+    (await searchBox.inputValue()) === '' && logCountAfterClear === logCountBeforeSearch,
+    `输入=${await searchBox.inputValue()} · ${logCountAfterClear}/${logCountBeforeSearch}`,
+  )
+
   // 新增 → 删除 → 撤销（1.13.2 回归点）：删除分发与 3 秒撤销窗口的 UI 级链路
   await page.goto(`${BASE_URL}${ROUTES.home}`, { waitUntil: 'networkidle' })
   await settle(page)
@@ -1136,6 +1166,23 @@ async function main() {
   const deniedText = (await notifyStatus.innerText()).trim()
   check('通知权限被拒绝时状态行变红', /notify-status--danger/.test(deniedClass), deniedClass)
   check('通知权限被拒绝时提示去浏览器设置', deniedText.includes('浏览器设置'), deniedText)
+
+  // 发送测试通知（1.17.0 新功能）：已拒绝给出提示；授权后发送并反馈成功
+  const testNotifyBtn = page.getByRole('button', { name: '发送测试通知' }).first()
+  check('设置页有发送测试通知按钮', (await testNotifyBtn.count()) === 1)
+  await testNotifyBtn.click()
+  const notifyDeniedToast = page.getByText('通知权限被拒绝，提醒只会显示在页面内').first()
+  await notifyDeniedToast.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {})
+  check('通知被拒绝时点击测试通知给出提示', await notifyDeniedToast.isVisible())
+  await page.evaluate(() => {
+    Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(300)
+  await testNotifyBtn.click()
+  const notifySentToast = page.getByText('已发送测试通知').first()
+  await notifySentToast.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {})
+  check('通知已授权时点击测试通知提示发送成功', await notifySentToast.isVisible())
 
   await page.goto(`${BASE_URL}${ROUTES.home}`, { waitUntil: 'networkidle' })
   await page.waitForSelector(CARE_SECTION, { timeout: 20000 })

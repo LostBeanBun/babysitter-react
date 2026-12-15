@@ -57,6 +57,10 @@ export default function LogView() {
   // 类型筛选
   const [filter, setFilter] = useState<LogFilterKey>('all')
 
+  /** 关键词搜索：匹配标题 / 详情 / 备注，与类型、日期筛选叠加 */
+  const [query, setQuery] = useState('')
+  const searchActive = query.trim().length > 0
+
   /** 按日期筛选：null=全部，否则为单日 0 点时间戳 */
   const [dateFilter, setDateFilter] = useState<number | null>(null)
   /** 选中日的 [0 点, 次日 0 点) 区间：整表筛选只做区间比较，不再逐条 startOfDay */
@@ -287,8 +291,17 @@ export default function LogView() {
 
   const emptyContent = (
     <div className={s['empty-inline']}>
-      <p>{t('log.empty', { type: filter === 'all' ? '' : currentFilterLabel })}</p>
-      <p className={s['empty-hint']}>{t('log.emptyHint')}</p>
+      {searchActive ? (
+        <>
+          <p>{t('log.emptySearch')}</p>
+          <p className={s['empty-hint']}>{t('log.emptySearchHint')}</p>
+        </>
+      ) : (
+        <>
+          <p>{t('log.empty', { type: filter === 'all' ? '' : currentFilterLabel })}</p>
+          <p className={s['empty-hint']}>{t('log.emptyHint')}</p>
+        </>
+      )}
     </div>
   )
 
@@ -299,8 +312,10 @@ export default function LogView() {
       <LogFilterBar
         filter={filter}
         dateFilter={dateFilter}
+        query={query}
         onFilterChange={setFilter}
         onDateFilterChange={setDateFilter}
+        onQueryChange={setQuery}
       />
 
       <div className="card">
@@ -323,6 +338,7 @@ export default function LogView() {
             vaccinations={filteredVaccinations}
             temperatures={filteredTemperatures}
             milestones={filteredMilestones}
+            query={query}
             deletingKey={confirmDelete ? confirmDelete.kind + '-' + confirmDelete.id : null}
             selectedKey={selectedKey}
             grouped

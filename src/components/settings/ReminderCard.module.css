@@ -11,6 +11,12 @@
   color: var(--text-secondary);
 }
 
+/* 测试通知按钮：紧跟权限状态行，与提醒开关列表拉开间距 */
+.notify-test {
+  width: 100%;
+  margin-bottom: var(--space-3);
+}
+
 /* 通知权限状态行：颜色区分可用 / 待授权 / 被拒绝 / 不支持 */
 .reminder-block {
   padding: var(--space-1) 0 10px;
