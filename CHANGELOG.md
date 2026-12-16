@@ -3,13 +3,27 @@
 版本号唯一来源为 `package.json`（两端仓库保持同值），每次改动都必须升版并在此登记。
 规则：`major` 不兼容变更 · `minor` 新功能 · `patch` 修复与内部调整。
 
+## [1.18.0] - 2026-12-16
+
+### 新增
+
+- 设置页「数据管理」恢复备份前预览：选择 JSON 后立即校验并展示备份内的宝宝数、记录数与导出时间，确认弹窗据此说明覆盖范围；非法 JSON / 非本应用备份 / 版本过新在选文件时当场提示，不再先弹确认框
+- 新增 `summarizeBackup`（`src/services/backup.ts`），汇总各记录表数量，缺失的可选表按 0 处理
+- 设置页「数据管理」新增本地存储状态：展示已用 / 可用空间与持久化状态；未持久化时提供「开启持久化存储」按钮并即时反馈结果
+- 新增 `getStorageStatus`（`src/services/backup.ts`）：任何 StorageManager 能力缺失或异常都降级为空值，不影响设置页其余功能
+- 新增 `formatBytes`（`src/utils/format.ts`）：按 B / KB / MB / GB 格式化，无效值显示 `—`
+
+### 修复
+
+- 恢复 / 导入 / 清空数据后同步刷新存储用量，避免显示过期数值
+
 ## [1.17.0] - 2026-12-15
 
 ### 新增
 
 - 记录页关键词搜索：可搜索记录标题、详情与备注（忽略大小写，多个空白分隔的关键词需全部命中），与类型筛选、单日日期筛选叠加；支持一键清除，无匹配时展示专门空态
 - 设置页提醒卡片新增「发送测试通知」按钮：未授权时先请求通知权限；权限被拒绝 / 浏览器不支持 / iOS 未添加到主屏幕时给出对应提示；已授权时发送一条测试系统通知并提示成功
-- `filterTimelineEntries` 与 Vue 端共享（`src/services/timeline.ts`），补齐单元测试与冒烟回归点（搜索命中 / 无匹配空态 / 清除恢复、拒绝态与授权态测试通知）
+- `filterTimelineEntries` 抽为双端共享服务函数（`src/services/timeline.ts`），补齐单元测试与冒烟回归点（搜索命中 / 无匹配空态 / 清除恢复、拒绝态与授权态测试通知）
 
 ## [1.16.47] - 2026-12-15
 
@@ -23,14 +37,14 @@
 
 ### 修复
 
-- 移除 `src/services/anomalies.ts` 未使用的 `MS_PER_DAY` 导入，修复类型检查报错
+- 移除 `src/services/anomalies.ts` 未使用的 `MS_PER_DAY` 导入，修复 `vue-tsc` 构建报错
 
 ## [1.16.45] - 2026-12-14
 
 ### 变更
 
 - 设置页「偏好设置」新增「冬夏令时适配」开关，默认关闭（关闭时按固定 24h 分桶与偏移，开启后按本地自然日处理 23/25 小时切换日）
-- 新增 `src/utils/dst.ts` 与 `src/hooks/useDst.ts` 管理冬夏令时适配开关
+- 新增 `src/utils/dst.ts` 与 `src/composables/useDst.ts` 管理冬夏令时适配开关
 - 统计页（`StatsView`、`SummaryCard`、`MonthlyCard`、`stats`、`insights`、`monthlyReport`）、首页今日统计与异常提示（`CarePlanCard`、`AnomalyCard`、`anomalies`）及记录页日筛选（`LogView`）全部统一按该开关计算与展示
 
 ## [1.16.44] - 2026-12-14
@@ -388,8 +402,7 @@
 
 ### 变更
 
-- 补 hooks/组件测试：`useDeleteUndo`（3 秒撤销窗口、到期删除、重复确认幂等、多记录独立）、`useRecordModal`（新增/编辑/删除确认分发、10 种记录落表、悬浮球显隐、提示文案）、`RecordFormModal`（按 kind 渲染对应表单、编辑载荷透传、标题与事件透传）
-- 新增极简测试渲染工具 `src/test/render.tsx`（react-dom/client + act，不引入 @testing-library 等额外依赖）；vitest 纳入 `*.spec.tsx`
+- 补组件/组合式测试：`useDeleteUndo`（3 秒撤销窗口、到期删除、重复确认幂等、多记录独立）、`useRecordModal`（新增/编辑/删除确认分发、10 种记录落表、悬浮球显隐、提示文案）、`RecordFormModal`（按 kind 渲染对应表单、编辑载荷透传、标题与事件透传）
 
 ## [1.16.6] - 2026-11-27
 
@@ -425,27 +438,27 @@
 ### 修复
 
 - GitHub Pages 部署修复：deploy 工作流曾被手动禁用且 Pages 未启用 workflow 构建类型，导致 CI 通过后从不部署；已在仓库侧启用并验证 workflow_run 链路
-- GitHub Pages 项目页资源 404：`next.config` 支持 `NEXT_PUBLIC_BASE_PATH` 注入 basePath，deploy 构建时注入 `/babysitter-react`（此前部署出的页面白屏）；修正产物目录 `out`（1.16.1 同步时误用 Vue 端的 `dist`）
-
-### 变更
-
-- StatsView 趋势图 `useMemo` 依赖修复：`yFormatter` 提为模块级纯函数、`trendArgs` 缓存，消除 react-hooks/exhaustive-deps 警告
+- GitHub Pages 项目页资源 404：构建注入 `--base=/babysitter/`，静态资源按子路径输出（此前部署出的页面白屏）
 
 ## [1.16.1] - 2026-11-25
 
 ### 修复
 
-- 夏令时（DST）时区下统计丢数据：补齐与 Vue 端对齐的回归用例（`stats.dst.spec.ts`，America/New_York 回拨 / 拨快 / 跨切换日睡眠分摊 4 例）；本端逐日建桶此前已按日历日进位，本轮补测试防回归
+- 修复夏令时（DST）时区下统计丢数据：`buildDailySeries` 逐日建桶改用自然日推进，切换日的 23h/25h 天不再让桶偏移出本地零点（此前切换日之后的喂养 / 尿布 / 吸奶等记录会在趋势、汇总、周期对比中静默消失）；新增 America/New_York 时区回归用例（`stats.dst.spec.ts`，覆盖回拨 / 拨快 / 跨切换日睡眠分摊）
+- 修复叠加弹窗的滚动锁计数按实例独立，先关闭的弹窗会提前恢复 body 滚动：计数改为模块级共享，全部弹窗关闭后才恢复
 
 ### 新增
 
+- 组件级测试（新增 devDependency `@vue/test-utils`）：`BaseModal`（滚动锁含叠加、Escape、焦点陷阱、焦点归还）、`TimelineList`（渐进挂载、编辑 / 删除事件、高亮类）、`ToastContainer`（自动关闭、操作回调）共 15 例
 - CI 工作流（`.github/workflows/ci.yml`）：push / PR 跑 typecheck、lint、测试（UTC / America/New_York / Asia/Shanghai 三时区矩阵）；部署改为 CI 通过后自动触发
 
 ### 变更
 
-- 趋势图配置（奶量 / 睡眠 / 尿布 / 吸奶 / 体温）抽至两端共用的 `services/chartOptions.ts` 纯函数 builder（补 5 例单测），`StatsView` 改用 builder
+- 趋势图配置（奶量 / 睡眠 / 尿布 / 吸奶 / 体温）从 StatsView 抽至两端共用的 `services/chartOptions.ts` 纯函数 builder，补 5 例单测
+- 「全部」时间范围起点钳制从 StatsView 下沉至 `services/stats.ts` 的 `earliestRecordStart`
 - 睡眠跨天分摊按起止日直接定位桶区间，避免 O(睡眠数 × 天数) 全量扫描
-- 数据导入导出按职责拆分 `exportCsv.ts` / `importCsv.ts` / `csvLabels.ts`（`services/export.ts` 保持统一入口，引用方与既有 48 例单测不变）
+- 数据导入导出按职责拆分 `exportCsv.ts` / `importCsv.ts` / `csvLabels.ts`（`services/export.ts` 保持统一入口，引用方与既有 40 例单测不变）
+- 路由 `meta.title` 增加 vue-router `RouteMeta` 类型扩展，移除 `as string` 断言
 
 ## [1.16.0] - 2026-11-11
 

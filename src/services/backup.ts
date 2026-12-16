@@ -212,6 +212,32 @@ export function parseBackup(text: string): ExportFile {
   }
 }
 
+/** 备份内容计数（与记录表名一致，不含 babies） */
+export type BackupCounts = Record<(typeof RECORD_TABLES)[number]['name'], number>
+
+/** 备份内容摘要（选择文件后展示，避免用户盲目覆盖现有数据） */
+export interface BackupSummary {
+  exportedAt: string
+  version: number
+  babies: number
+  records: number
+  counts: BackupCounts
+}
+
+/** 汇总备份内的宝宝与记录数量；缺失的可选表按 0 处理 */
+export function summarizeBackup(data: ExportFile): BackupSummary {
+  const counts = Object.fromEntries(
+    RECORD_TABLES.map((r) => [r.name, (data[r.name] ?? []).length]),
+  ) as BackupCounts
+  return {
+    exportedAt: data.meta.exportedAt,
+    version: data.meta.version,
+    babies: data.babies.length,
+    records: Object.values(counts).reduce((sum, n) => sum + n, 0),
+    counts,
+  }
+}
+
 /** 导入结果计数（与记录表名一致） */
 export type ImportJsonResult = { babies: number } & Record<(typeof RECORD_TABLES)[number]['name'], number>
 
@@ -257,5 +283,37 @@ export async function requestPersistentStorage(): Promise<boolean> {
     return await navigator.storage.persist()
   } catch {
     return false
+  }
+}
+
+/** 本地存储状态（设置页展示；不支持 StorageManager 时 supported=false） */
+export interface StorageStatus {
+  supported: boolean
+  persisted: boolean
+  usage: number | null
+  quota: number | null
+}
+
+/** 读取存储用量与持久化状态：任何能力缺失或异常都降级为空值，不影响设置页其余功能 */
+export async function getStorageStatus(): Promise<StorageStatus> {
+  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage
+  const supported = typeof storage?.estimate === 'function'
+  let persisted = false
+  try {
+    persisted = storage?.persisted ? await storage.persisted() : false
+  } catch {
+    persisted = false
+  }
+  if (!supported) return { supported: false, persisted, usage: null, quota: null }
+  try {
+    const estimate = await storage.estimate()
+    return {
+      supported: true,
+      persisted,
+      usage: typeof estimate.usage === 'number' ? estimate.usage : null,
+      quota: typeof estimate.quota === 'number' ? estimate.quota : null,
+    }
+  } catch {
+    return { supported: true, persisted, usage: null, quota: null }
   }
 }

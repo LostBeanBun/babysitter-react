@@ -5,6 +5,45 @@
   line-height: 1.6;
 }
 
+/* 本地存储状态：用量 + 持久化说明，未开启时提供手动申请入口 */
+.storage-status {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.storage-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.storage-label {
+  color: var(--text-secondary);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.storage-value {
+  color: var(--text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.storage-persist {
+  margin: 6px 0 0;
+}
+
+.storage-status .btn-block {
+  margin-top: 10px;
+}
+
 .data-counts {
   display: flex;
   flex-wrap: wrap;

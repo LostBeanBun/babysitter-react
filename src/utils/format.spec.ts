@@ -4,6 +4,7 @@ import {
   startOfDay,
   dayRange,
   formatPercentChange,
+  formatBytes,
   formatAmount,
   fromDateTimeLocal,
   formatTime,
@@ -33,6 +34,18 @@ describe('format utils', () => {
     expect(d.getDate()).toBe(20)
     expect(d.getHours()).toBe(0)
     expect(d.getMinutes()).toBe(0)
+  })
+
+  it('formatBytes 按量级输出并处理无效值', () => {
+    expect(formatBytes(0)).toBe('0 B')
+    expect(formatBytes(1023)).toBe('1023 B')
+    expect(formatBytes(1024)).toBe('1.0 KB')
+    expect(formatBytes(50 * 1024 * 1024)).toBe('50 MB')
+    expect(formatBytes(2 * 1024 ** 3)).toBe('2.0 GB')
+    expect(formatBytes(null)).toBe('—')
+    expect(formatBytes(undefined)).toBe('—')
+    expect(formatBytes(-1)).toBe('—')
+    expect(formatBytes(NaN)).toBe('—')
   })
 
   it('formatPercentChange 正负号与保留 1 位', () => {

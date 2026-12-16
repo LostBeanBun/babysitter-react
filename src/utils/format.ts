@@ -111,6 +111,20 @@ export function formatAmount(ml?: number): string {
   return `${Math.round(ml)} ml`
 }
 
+/** 字节数格式：B / KB / MB / GB（无效或缺失返回 —） */
+export function formatBytes(bytes: number | null | undefined): string {
+  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '—'
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
+}
+
 /** 百分比变化格式：+12.5% / -3.2% */
 export function formatPercentChange(change: number): string {
   if (!isFinite(change)) return '—'

@@ -1279,8 +1279,18 @@ async function main() {
 
   await page.goto(`${BASE_URL}${ROUTES.settings}`, { waitUntil: 'networkidle' })
   await settle(page)
+  const settingsText = await page.evaluate(() => document.body.innerText)
+  check(
+    '设置页展示本地存储用量与持久化状态',
+    settingsText.includes('本地存储') && settingsText.includes('已用'),
+    settingsText.slice(0, 80).replace(/\s+/g, ' '),
+  )
   await jsonInput.setInputFiles(backupPath)
   await confirmRestore.waitFor({ state: 'visible', timeout: 8000 })
+  const restorePreviewSeen = await page.getByText('备份内容：1 个宝宝 · 1 条记录').first().isVisible()
+  const restoreExportedSeen = await page.getByText('导出时间：').first().isVisible()
+  check('恢复确认弹窗展示备份内容与导出时间', restorePreviewSeen && restoreExportedSeen)
+  await page.locator('[role="dialog"]').first().screenshot({ path: join(OUT_DIR, 'settings-restore-preview.png') })
   await confirmRestore.click()
   const restoreOk = page.getByText('恢复成功，已还原 1 个宝宝及全部记录').first()
   await restoreOk.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {})
@@ -1304,11 +1314,10 @@ async function main() {
   const badBackupPath = join(OUT_DIR, 'backup-not-ours.json')
   writeFileSync(badBackupPath, JSON.stringify({ meta: { app: 'other', version: 1 }, babies: [] }))
   await jsonInput.setInputFiles(badBackupPath)
-  await confirmRestore.waitFor({ state: 'visible', timeout: 8000 })
-  await confirmRestore.click()
   const restoreRejected = page.getByText('这不是宝宝日记的备份文件').first()
   await restoreRejected.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {})
   check('非本应用备份被拒绝', await restoreRejected.isVisible())
+  check('非法备份不进入确认弹窗', (await page.getByRole('dialog').count()) === 0)
 
   await page.reload({ waitUntil: 'networkidle' })
   await settle(page)
